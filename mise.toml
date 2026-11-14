@@ -1,0 +1,47 @@
+[settings]
+idiomatic_version_file_enable_tools = ["rust"]
+
+[tools]
+bun = "1.4.4"
+node = "24.22.3" # Vite and the wasm-pack launcher use Node.
+vale = "3.25.1"
+# Keep the binding generator in step with the wasm-bindgen crate in Cargo.lock.
+"github:wasm-bindgen/wasm-bindgen" = "0.2.128"
+
+[tasks.deps]
+description = "Install the web dependencies"
+run = "bun install --frozen-lockfile"
+
+[tasks.dev]
+description = "Build WASM and serve the workbench on port 5173"
+depends = ["deps"]
+run = "bun run dev"
+
+[tasks.build]
+description = "Build the static site in dist/"
+depends = ["deps"]
+run = "bun run build"
+
+[tasks.check]
+description = "Check the Rust workspace, build the site, and run the web tests"
+depends = ["deps"]
+run = [
+  "cargo fmt --all --check",
+  "cargo clippy --workspace --all-targets -- -D warnings",
+  "cargo test --workspace",
+  "bun run build",
+  "bun run test:web",
+]
+
+[tasks.parity]
+description = "Compare native and WASM replays"
+depends = ["deps"]
+run = "bun run parity"
+
+[tasks.prose]
+description = "Install and test the Vale rules, then lint the prose"
+run = [
+  "vale sync --no-global",
+  "bun run test:prose",
+  "bun run lint:prose",
+]

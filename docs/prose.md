@@ -7,18 +7,16 @@ instruction harder to follow.
 
 ## Run the checks
 
-Install Vale 3.25.1, then run:
+After [setting up mise](development.md#run-locally), run:
 
 ```sh
-vale sync --no-global
-bun run test:prose
-bun run lint:prose
+mise run prose
 ```
 
-The repository keeps its own configuration and Voice rules. The commands
-use `--no-global` so contributors get the same checks. `vale sync` installs
-the pinned `ai-tells` package into an ignored directory. Run it again after
-changing the package version.
+The task uses the Vale version pinned in `mise.toml` and runs with
+`--no-global` so contributors get the same checks. It runs `vale sync` to
+install the pinned `ai-tells` package into an ignored directory, then tests
+the rules and lints the prose.
 
 `lint:prose` checks every Git-visible Markdown and MDX file, including new
 files and hidden agent instructions. It fails on warnings and missing rule

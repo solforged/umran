@@ -39,15 +39,14 @@ one online visit, Umran can run offline and be installed as an app. See
 
 ## Develop it
 
-Install [rustup](https://rustup.rs/) and [Bun](https://bun.sh/). The Rust
-version is pinned in `rust-toolchain.toml`.
+Install [mise](https://mise.jdx.dev/) and run these commands from the checkout:
 
 ```sh
-bun install
-bun run dev         # builds WASM and serves http://127.0.0.1:5173
-bun run build       # builds the static site in dist/
-bun run test:web
-cargo test --workspace
+mise trust
+mise install
+mise run dev        # builds WASM and serves http://127.0.0.1:5173
+mise run build      # builds the static site in dist/
+mise run check      # checks Rust and the browser workbench
 ```
 
 The Rust engine lives in `crates/umran-sim`, the WebAssembly facade in

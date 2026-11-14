@@ -138,6 +138,9 @@ All linguistic logic runs in Rust. Presentation code never mints or changes
 words, and there is no backend or second implementation of linguistic
 rules. Bun manages frontend dependencies. Rust is pinned in
 `rust-toolchain.toml`, and generated WASM bindings are ignored in Git.
+Mise installs Rust from `rust-toolchain.toml` and the other tools from
+`mise.toml`. Without shell activation, run individual tools with
+`mise exec -- <command>`.
 
 ## Rules that must hold
 
@@ -166,16 +169,14 @@ rules. Bun manages frontend dependencies. Rust is pinned in
 ## Commands
 
 ```sh
-bun install
-bun run dev                 # builds WASM, serves http://127.0.0.1:5173
-bun run build               # WASM, TypeScript check, static dist/ (all deployment needs)
-bun run brand               # redraws icons and logos from brand/build.js
-vale sync --no-global       # installs the pinned prose rules
-bun run test:prose           # tests enabled rules and their exceptions
-bun run lint:prose           # checks all Git-visible Markdown, failing on warnings
-cargo test --workspace
-cargo fmt --all
-cargo clippy --workspace --all-targets
+mise trust
+mise install
+mise run dev                # builds WASM and serves http://127.0.0.1:5173
+mise run build              # builds the static site in dist/
+mise run check              # checks Rust and the browser workbench
+mise run prose              # installs, tests, and runs the Vale rules
+mise run parity             # compares native and WASM replays
+mise exec -- bun run brand  # redraws icons and logos from brand/build.js
 ```
 
 ## Testing

@@ -6,14 +6,19 @@ is no backend.
 
 ## Run locally
 
-Install [rustup](https://rustup.rs/) and [Bun](https://bun.sh/). The Rust
-version is pinned in `rust-toolchain.toml` and installs through rustup.
-Bun manages the front-end dependencies, including `wasm-pack`.
+Install [mise](https://mise.jdx.dev/) and run these commands from the checkout:
 
 ```sh
-bun install
-bun run dev
+mise trust
+mise install
+mise run dev
 ```
+
+Mise reads the Rust version, components, and WASM target from
+`rust-toolchain.toml` and installs them through rustup. `mise.toml` pins
+Bun, Node, Vale, and the `wasm-bindgen` CLI. When updating `wasm-bindgen`
+in `Cargo.lock`, update its CLI pin in `mise.toml` too. The development
+task installs the front-end dependencies from the Bun lockfile.
 
 This builds the WebAssembly bindings and serves the workbench at
 `http://127.0.0.1:5173/`. Generated bindings live in `web/src/wasm` and are
@@ -21,32 +26,27 @@ ignored in Git.
 
 ## Build and check
 
-```sh
-bun run build           # WASM, TypeScript check, and a static site in dist/
-bun run test:web        # browser-side unit and rendering tests
-cargo test --workspace
-cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-```
-
-`bun run check` checks TypeScript without rebuilding WASM. Browser tests
-also import the generated bindings, so run `bun run build:wasm` first when
-starting from a fresh checkout or after changing the facade.
-
-Prose checks use Vale 3.25.1:
+GitHub Actions runs the same tasks as local development:
 
 ```sh
-vale sync --no-global
-bun run test:prose
-bun run lint:prose
+mise run build    # WASM, TypeScript check, and a static site in dist/
+mise run check    # Rust format, Clippy, and tests, then the build and web tests
+mise run prose    # install the Vale rules, test them, and lint the prose
+mise run parity   # compare the same replay in native Rust and WASM
 ```
+
+Run `mise tasks` to list the available tasks. To run an individual command
+with the pinned tools, use `mise exec --`. For example,
+`mise exec -- bun run check` checks TypeScript without rebuilding WASM.
+The browser tests import the generated bindings, so build them first if
+you run the tests separately.
 
 [Prose and linting](prose.md) describes the rules, audit findings, and
 coverage limits.
 
 ## Test offline support
 
-Run `bun run build`, then `bun run preview` and open
+Run `mise run build`, then `mise exec -- bun run preview` and open
 `http://127.0.0.1:4173/`. Offline support is enabled only in production
 builds. Deployment requires HTTPS, with localhost also supported.
 
@@ -107,5 +107,6 @@ brand/            the astrolabe mark and logo generator
 AGENTS.md         architecture notes and rules every change keeps
 ```
 
-Edit `brand/build.js` and run `bun run brand` to redraw the icons and logos.
+Edit `brand/build.js` and run `mise exec -- bun run brand` to redraw the
+icons and logos.
 [AGENTS.md](../AGENTS.md) records the engine invariants and component map.
