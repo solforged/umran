@@ -44,6 +44,13 @@ you run the tests separately.
 [Prose and linting](prose.md) describes the rules, audit findings, and
 coverage limits.
 
+## Commit style
+
+Write a short, plain-English imperative subject with no type prefix or
+trailing period, such as “Trace a borrowed word to its source”. Keep one
+logical change per commit. If the reason is not clear from the subject,
+leave a blank line and explain why in the body. Wrap prose at 72 columns.
+
 ## Test offline support
 
 Run `mise run build`, then `mise exec -- bun run preview` and open

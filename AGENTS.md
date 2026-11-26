@@ -185,6 +185,12 @@ mise exec -- bun run brand  # redraws icons and logos from brand/build.js
 - Statistical tests check bands over many seeds, not exact values. Tune
   `Params` against the `calibrate` example, then confirm the tests hold.
 
+## Commits
+
+Use short imperative subjects with no type prefix or trailing period.
+Keep one logical change per commit and explain non-obvious reasons in
+the body. See [commit style](docs/development.md#commit-style).
+
 ## Working with Sol
 
 Sol is learning through the design, wants architectural choices and
