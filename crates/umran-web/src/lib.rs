@@ -2345,6 +2345,7 @@ impl Bench {
             .get(variety)
             .ok_or("No such language variety.")?;
         let slot = v.lexicon.slot(concept);
+        let script = phrasebook::active_script(world, variety);
         let mut variants: Vec<VariantView> = slot
             .variants
             .iter()
@@ -2355,6 +2356,8 @@ impl Bench {
                     spelled,
                     said,
                     ipa: word.form.ipa_stressed(v.stress()),
+                    script: script.map(|s| phrasebook::encode_glyphs(s, &word.form)),
+                    script_direction: script.map(|s| s.direction),
                     share: var.weight,
                     class: v.gender.class_of(word.id),
                     origin: origin_view(world, variety, word),
@@ -5337,7 +5340,13 @@ fn grammar_view(world: &World, variety: usize) -> GrammarView {
                 let summary = &v.grammar.summary.categories[index];
                 GrammarCategoryView {
                     category: category.id(),
-                    label: category.label(),
+                    label: if category == Category::Object
+                        && v.grammar.alignment == umran_sim::Alignment::Ergative
+                    {
+                        "the ergative"
+                    } else {
+                        category.label()
+                    },
                     description: match category {
                         Category::Plural => "Plural marks more than one countable thing.",
                         Category::Past => "Past marks an event before the present.",
@@ -5714,7 +5723,13 @@ fn paradigm_views(world: &World, variety: usize, word: &Lexeme) -> Vec<ParadigmV
         .iter()
         .map(|paradigm| ParadigmView {
             category: paradigm.category.id(),
-            label: paradigm.category.label(),
+            label: if paradigm.category == Category::Object
+                && v.grammar.alignment == umran_sim::Alignment::Ergative
+            {
+                "the ergative"
+            } else {
+                paradigm.category.label()
+            },
             realizations: paradigm
                 .realizations
                 .iter()
@@ -6515,6 +6530,10 @@ struct VariantView<'a> {
     spelled: String,
     said: Option<String>,
     ipa: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    script: Option<Vec<GlyphView>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    script_direction: Option<umran_sim::ScriptDirection>,
     share: f32,
     #[serde(skip_serializing_if = "Option::is_none")]
     class: Option<u32>,

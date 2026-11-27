@@ -354,6 +354,7 @@ fn render(v: &Variety, script: Option<&Script>, generation: u32, frame: &Frame) 
         let possessive = poss.filter(|p| is_pronoun(p)).and_then(cell_for);
         let omit = poss.is_some_and(is_pronoun)
             && omitted_pronoun(v.grammar.possessor_agreement(), possessive);
+        let allow_det = frame.words.len() > 1 || w.role.is_some();
         if v.grammar.possessor == PossessorOrder::Before
             && !omit
             && let Some(p) = poss
@@ -362,6 +363,7 @@ fn render(v: &Variety, script: Option<&Script>, generation: u32, frame: &Frame) 
                 v,
                 p,
                 effective_case(p),
+                true,
                 generation,
                 [None; 3],
                 &mut out.rendering,
@@ -375,6 +377,7 @@ fn render(v: &Variety, script: Option<&Script>, generation: u32, frame: &Frame) 
             v,
             w,
             effective_case(w),
+            allow_det,
             generation,
             if verb {
                 [subject, object, None]
@@ -394,6 +397,7 @@ fn render(v: &Variety, script: Option<&Script>, generation: u32, frame: &Frame) 
                 v,
                 p,
                 effective_case(p),
+                true,
                 generation,
                 [None; 3],
                 &mut out.rendering,
@@ -432,6 +436,7 @@ fn emit_frame_word(
     v: &Variety,
     w: &FrameWord,
     (case_cat, case_label): (Option<Category>, &'static str),
+    allow_det: bool,
     generation: u32,
     agreement: [Option<&AgreementForm>; 3],
     rendering: &mut GrammarRendering,
@@ -442,7 +447,8 @@ fn emit_frame_word(
     let concept_id = by_id(w.concept)?;
     let meta = &v.lexicon.concepts[concept_id];
     let is_pron = umran_sim::pronouns::is_pronoun(concept_id);
-    if meta.class == umran_sim::concepts::Class::Entity
+    if allow_det
+        && meta.class == umran_sim::concepts::Class::Entity
         && w.possessor_of.is_none()
         && let Some(det) = determiner_form(v, concept_id, generation)
     {
@@ -451,7 +457,7 @@ fn emit_frame_word(
             &SampleToken {
                 text: v.spell(det.0),
                 ipa: det.0.ipa_stressed(v.stress()),
-                gloss: format!("DEM.CL{}", det.1),
+                gloss: format!("DEM.CL{}", det.1 + 1),
             },
         );
         forms_out.push(det.0.clone());
@@ -737,7 +743,7 @@ pub(crate) fn render_clause(
                 &SampleToken {
                     text: v.spell(det.0),
                     ipa: det.0.ipa_stressed(v.stress()),
-                    gloss: format!("DEM.CL{}", det.1),
+                    gloss: format!("DEM.CL{}", det.1 + 1),
                 },
             );
             forms_out.push(det.0.clone());
@@ -1102,13 +1108,20 @@ fn capitalise_sentence(s: &str) -> String {
     }
 }
 
+fn primary_gloss(world: &World, id: &str) -> String {
+    let raw = world
+        .concepts
+        .by_id(id)
+        .map_or(id, |c| world.concepts[c].gloss.as_ref());
+    let first = raw.split(',').next().unwrap_or(raw).trim();
+    first
+        .split_once(" (")
+        .map_or(first, |(head, _)| head.trim())
+        .to_string()
+}
+
 fn english_np(world: &World, np: &NounPhraseSpec, object_role: bool) -> String {
-    let gloss_of = |id: &str| -> String {
-        world
-            .concepts
-            .by_id(id)
-            .map_or_else(|| id.to_string(), |c| world.concepts[c].gloss.to_string())
-    };
+    let gloss_of = |id: &str| primary_gloss(world, id);
     match np.concept.as_str() {
         "1sg" => return (if object_role { "me" } else { "I" }).into(),
         "2sg" | "2sg-polite" | "2pl" => return "you".into(),
@@ -1157,9 +1170,14 @@ fn english_noun(singular: &str, plural: bool) -> String {
         "man" => "men".into(),
         "tooth" => "teeth".into(),
         "foot" => "feet".into(),
-        "fish" | "sheep" | "cattle" | "people" | "water" | "fire" | "blood" | "sand" => {
-            singular.into()
-        }
+        "louse" => "lice".into(),
+        "wolf" => "wolves".into(),
+        "leaf" => "leaves".into(),
+        "knife" => "knives".into(),
+        "fish" | "sheep" | "cattle" | "people" | "water" | "fire" | "blood" | "sand" | "grain"
+        | "food" | "bread" | "beer" | "cloth" | "wood" | "ash" | "soil" | "hair" | "flesh"
+        | "skin" | "salt" | "smoke" | "rain" | "wind" | "sky" | "light" | "gold" | "iron"
+        | "bronze" | "wealth" | "life" | "death" | "peace" | "heaven" | "herd" => singular.into(),
         s if s.ends_with('s') || s.ends_with("sh") || s.ends_with("ch") || s.ends_with('x') => {
             format!("{s}es")
         }
@@ -1179,7 +1197,11 @@ fn english_verb(base: &str, tense: ClauseTense, negated: bool, third_sg: bool) -
                     "have" => "has".into(),
                     "go" => "goes".into(),
                     "do" => "does".into(),
-                    s if s.ends_with('s') || s.ends_with("sh") || s.ends_with("ch") => {
+                    s if s.ends_with('s')
+                        || s.ends_with("sh")
+                        || s.ends_with("ch")
+                        || s.ends_with('x') =>
+                    {
                         format!("{s}es")
                     }
                     s if s.ends_with('y')
@@ -1203,29 +1225,95 @@ fn english_verb(base: &str, tense: ClauseTense, negated: bool, third_sg: bool) -
             }
         }
         (ClauseTense::Past, false) => match bare {
-            "see" => "saw".into(),
-            "go" => "went".into(),
+            "bite" => "bit".into(),
+            "blow" => "blew".into(),
+            "break" => "broke".into(),
+            "build" => "built".into(),
+            "buy" => "bought".into(),
+            "catch" => "caught".into(),
+            "choose" => "chose".into(),
             "come" => "came".into(),
-            "give" => "gave".into(),
-            "eat" => "ate".into(),
+            "cut" => "cut".into(),
+            "dig" => "dug".into(),
+            "do" => "did".into(),
+            "draw" => "drew".into(),
             "drink" => "drank".into(),
+            "eat" => "ate".into(),
+            "fall" => "fell".into(),
+            "feel" => "felt".into(),
+            "fight" => "fought".into(),
+            "find" => "found".into(),
+            "fly" => "flew".into(),
+            "forget" => "forgot".into(),
+            "get" => "got".into(),
+            "give" => "gave".into(),
+            "go" => "went".into(),
+            "grind" => "ground".into(),
+            "grow" => "grew".into(),
+            "hang" => "hung".into(),
+            "have" => "had".into(),
+            "hear" => "heard".into(),
+            "hide" => "hid".into(),
+            "hit" => "hit".into(),
+            "hold" => "held".into(),
+            "keep" => "kept".into(),
             "know" => "knew".into(),
-            "stand" => "stood".into(),
+            "lead" => "led".into(),
+            "leave" => "left".into(),
+            "lie" => "lay".into(),
+            "lose" => "lost".into(),
+            "make" => "made".into(),
+            "meet" => "met".into(),
+            "pay" => "paid".into(),
+            "put" => "put".into(),
+            "read" => "read".into(),
+            "ride" => "rode".into(),
+            "rise" => "rose".into(),
+            "run" => "ran".into(),
+            "say" => "said".into(),
+            "see" => "saw".into(),
+            "sell" => "sold".into(),
+            "send" => "sent".into(),
+            "set" => "set".into(),
+            "shake" => "shook".into(),
+            "shine" => "shone".into(),
+            "shoot" => "shot".into(),
+            "shut" => "shut".into(),
+            "sing" => "sang".into(),
+            "sink" => "sank".into(),
             "sit" => "sat".into(),
             "sleep" => "slept".into(),
-            "sing" => "sang".into(),
-            "write" => "wrote".into(),
-            "fight" => "fought".into(),
-            "make" => "made".into(),
-            "take" => "took".into(),
             "speak" => "spoke".into(),
-            "hear" => "heard".into(),
-            "hold" => "held".into(),
-            "build" => "built".into(),
-            "fall" => "fell".into(),
-            "fly" => "flew".into(),
-            "keep" => "kept".into(),
+            "spit" => "spat".into(),
+            "split" => "split".into(),
+            "stand" => "stood".into(),
+            "steal" => "stole".into(),
+            "stick" => "stuck".into(),
+            "strike" => "struck".into(),
+            "swim" => "swam".into(),
+            "take" => "took".into(),
+            "teach" => "taught".into(),
+            "tear" => "tore".into(),
+            "tell" => "told".into(),
+            "think" => "thought".into(),
+            "throw" => "threw".into(),
+            "wake" => "woke".into(),
+            "wear" => "wore".into(),
+            "weave" => "wove".into(),
+            "win" => "won".into(),
+            "write" => "wrote".into(),
+            "rub" | "stab" | "drop" | "stop" => {
+                let last = bare.chars().last().unwrap();
+                format!("{bare}{last}ed")
+            }
             s if s.ends_with('e') => format!("{s}d"),
+            s if s.ends_with('y')
+                && !s.ends_with("ay")
+                && !s.ends_with("ey")
+                && !s.ends_with("oy") =>
+            {
+                format!("{}ied", &s[..s.len() - 1])
+            }
             s => format!("{s}ed"),
         },
         (ClauseTense::Past, true) => format!("did not {bare}"),
@@ -1233,10 +1321,19 @@ fn english_verb(base: &str, tense: ClauseTense, negated: bool, third_sg: bool) -
         (ClauseTense::Future, true) => format!("will not {bare}"),
         (ClauseTense::Progressive, neg) => {
             let aux = if third_sg { "is" } else { "are" };
-            let ing = if bare.ends_with('e') && bare != "see" && bare != "be" {
-                format!("{}ing", &bare[..bare.len() - 1])
-            } else {
-                format!("{bare}ing")
+            let ing = match bare {
+                "die" => "dying".into(),
+                "lie" => "lying".into(),
+                "tie" => "tying".into(),
+                "dig" | "run" | "sit" | "swim" | "cut" | "hit" | "rub" | "stab" | "spit"
+                | "get" | "put" | "set" | "shut" | "win" | "drop" | "stop" => {
+                    let last = bare.chars().last().unwrap();
+                    format!("{bare}{last}ing")
+                }
+                s if s.ends_with('e') && s != "see" && s != "be" => {
+                    format!("{}ing", &s[..s.len() - 1])
+                }
+                s => format!("{s}ing"),
             };
             if neg {
                 format!("{aux} not {ing}")
@@ -1248,12 +1345,7 @@ fn english_verb(base: &str, tense: ClauseTense, negated: bool, third_sg: bool) -
 }
 
 fn english_clause(world: &World, spec: &ClauseSpec) -> String {
-    let gloss_of = |id: &str| -> String {
-        world
-            .concepts
-            .by_id(id)
-            .map_or_else(|| id.to_string(), |c| world.concepts[c].gloss.to_string())
-    };
+    let gloss_of = |id: &str| primary_gloss(world, id);
     let subj = english_np(world, &spec.subject, false);
     let third_sg = !matches!(
         spec.subject.concept.as_str(),
@@ -2139,5 +2231,56 @@ mod tests {
         assert_eq!(story["agreement"]["role"], "possessor");
         assert_eq!(story["agreement"]["stage"], "none");
         assert_eq!(bench.save().unwrap(), before);
+    }
+
+    #[test]
+    fn translations_use_primary_headwords_irregular_verbs_and_one_based_classes() {
+        let mut world = crate::tests::grammar_world(GrammarChoice::Suffix, WordOrder::SOV);
+        let v = &mut world.varieties[0];
+        let peace = render_id(v, 0, "peace").unwrap();
+        assert_eq!(peace.rendering.gloss, vec!["peace"]);
+
+        let spec = ClauseSpec {
+            kind: ClauseKind::Transitive,
+            subject: NounPhraseSpec {
+                concept: "chief".into(),
+                modifier: None,
+                plural: false,
+                possessor: None,
+                possessor_plural: false,
+            },
+            verb: Some("bite".into()),
+            object: Some(NounPhraseSpec {
+                concept: "child".into(),
+                modifier: None,
+                plural: true,
+                possessor: None,
+                possessor_plural: false,
+            }),
+            predicate: None,
+            locative: Some(NounPhraseSpec {
+                concept: "land".into(),
+                modifier: None,
+                plural: false,
+                possessor: None,
+                possessor_plural: false,
+            }),
+            tense: ClauseTense::Past,
+            negated: false,
+        };
+        let rendered = render_clause(&world, 0, 0, &spec).unwrap();
+        assert_eq!(
+            rendered.translation,
+            "The chief bit the children in the land."
+        );
+        assert!(!rendered.gloss.iter().any(|g| g == "DEM.CL0"));
+        assert_eq!(
+            english_verb("to cry", ClauseTense::Past, false, true),
+            "cried"
+        );
+        assert_eq!(
+            english_verb("to die", ClauseTense::Progressive, false, true),
+            "is dying"
+        );
     }
 }
