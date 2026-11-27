@@ -2,6 +2,13 @@
 // linguistic state; these are read-only views of one generation.
 
 export type ContactKind = "neighbours" | "trade" | "rule" | "religion" | "intermarriage";
+export type ContactReachKind = ContactKind | "conquest";
+export type SimMode = "full" | "own-laws" | "guided" | "studio";
+export type ShockKind = "famine" | "plague" | "drought" | "hard-winter" | "flood";
+export type WordBuild =
+  | { kind: "compound"; modifier: string; head: string }
+  | { kind: "derived"; base: string; relation: MeaningRelation }
+  | { kind: "loan"; from: number; sourceConcept: string };
 
 /// How a people feeds itself, which shapes how many its lands support.
 export type Livelihood = "foraging" | "herding" | "farming";
@@ -168,17 +175,27 @@ export type Action =
       ethos?: Partial<Ethos>;
     }
   | { kind: "connect"; a: number; b: number; intensity: number; contact: ContactKind }
+  | { kind: "conquer"; rulers: number; ruled: number; intensity: number }
+  | { kind: "part"; a: number; b: number }
   | { kind: "shift"; community: number; toward: number }
   | { kind: "state"; community: number; capital?: number }
+  | { kind: "standard"; rulers: number }
+  | { kind: "collapse"; rulers: number }
   | { kind: "religion"; community: number }
+  | { kind: "convert"; community: number; from: number }
+  | { kind: "schism"; community: number; cause: SchismCause }
   | { kind: "craft"; community: number; craft: Craft }
+  | { kind: "shock"; region: number; shock: ShockKind }
   | { kind: "law"; variety: number; law: string }
   /// A sound law the author wrote; the engine applies the stored rules.
   | { kind: "authored"; variety: number; law: AuthoredLaw }
+  | { kind: "respell"; variety: number }
   /// A meaning the author adds to this world's catalog.
   | { kind: "meaning"; meaning: Meaning }
   /// The author's own word for a meaning in one language, at this year.
   | { kind: "word"; variety: number; concept: string; ipa: string }
+  | { kind: "build-word"; variety: number; concept: string; build: WordBuild }
+  | { kind: "pace"; mode: SimMode }
   | { kind: "run"; generations: number }
   /// Fate's hand on a people's temper: nudges one axis, by -1 to 1.
   | { kind: "temper"; community: number; axis: EthosAxis; amount: number };
@@ -227,19 +244,20 @@ export interface LawReport {
 export interface LawPreview {
   title: string;
   rules: { source: string; changed: number; unrealisable: number }[];
-  words: { concept: string; gloss: string; before: string; after: string; spelledBefore: string; spelledAfter: string }[];
+  words: { concept: string; gloss: string; before: string; after: string; spelledBefore: string; spelledAfter: string; steps?: string[] }[];
   names: {
     kind: "language" | "people" | "state" | "land" | "river" | "lake" | "exonym" | "river-exonym" | "lake-exonym" | "person";
     subject: number | null; before: string; after: string; spelledBefore: string; spelledAfter: string;
     /// What a name for others names, as the chart now spells it.
     of: string | null;
   }[];
+  scratch?: { input: string; after: string | null; spelled: string | null; steps: string[]; error: string | null }[];
   unchangedWords: number;
   unchangedNames: number;
   stress: { before: StressRule; after: StressRule } | null;
 }
 
-export type LawRequest = { catalog: string } | { authored: AuthoredLaw };
+export type LawRequest = ({ catalog: string } | { authored: AuthoredLaw }) & { scratch?: string[] };
 
 export type MeaningField = "physical-world" | "kinship" | "animals" | "body" | "food-drink" | "clothing-grooming" | "house" | "agriculture" | "basic-actions" | "motion" | "possession" | "spatial" | "quantity" | "time" | "sense-perception" | "emotions" | "cognition" | "speech" | "social" | "warfare" | "law" | "religion" | "function";
 export type MeaningClass = "entity" | "event" | "property";
@@ -267,10 +285,11 @@ export interface MeaningCheck {
 
 /// The author's own word for a meaning, checked against one language at a reading.
 export interface WordCheck {
-  status: "ok" | "unknown-meaning" | "bad-ipa" | "no-vowel" | "outside-inventory" | "pronoun" | "dead";
+  status: "ok" | "unknown-meaning" | "bad-ipa" | "no-vowel" | "outside-inventory" | "pronoun" | "dead" | "build-error";
   detail: string | null;
   suggestions: string[];
   spelled: string | null;
+  ipa?: string;
   current: { form: string; spelled: string } | null;
 }
 
@@ -668,6 +687,7 @@ export interface Overview {
   atTip: boolean;
   /// The author alone writes this world's sound laws; it draws none itself.
   ownLaws: boolean;
+  simMode?: SimMode;
   point: HistoryPoint;
   mutation: number;
   seed: number;
@@ -1363,7 +1383,7 @@ export interface ReadEngine {
   meanings(generation: number): Read<ConceptView[]>;
   /// Fixed utterances rendered by the language's grammar.
   phrasebook(generation: number, variety: number): Read<Phrase[]>;
-  contactReach(point: HistoryPoint, a: number, b: number, contact: ContactKind): Read<ContactReach>;
+  contactReach(point: HistoryPoint, a: number, b: number, contact: ContactReachKind): Read<ContactReach>;
   latest(): Read<number>;
   overview(generation: number): Read<Overview>;
   lexicon(generation: number, variety: number): Read<LexiconRow[]>;
@@ -1577,7 +1597,7 @@ export interface DecisionView {
   /// The action's index in its telling.
   index: number;
   generation: number;
-  kind: "settle" | "found" | "found-related" | "connect" | "shift" | "state" | "religion" | "craft" | "temper" | "law" | "authored" | "meaning" | "word";
+  kind: "settle" | "found" | "found-related" | "connect" | "conquer" | "part" | "shift" | "state" | "standard" | "collapse" | "religion" | "convert" | "schism" | "craft" | "shock" | "temper" | "pace" | "law" | "authored" | "respell" | "meaning" | "word" | "build-word";
   /// One sentence in the chronicle's voice.
   text: string;
   people: number[];

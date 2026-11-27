@@ -1,28 +1,82 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { LawDecision, MeaningDecision, WordDecision } from "./AuthorDecisions";
-import type { Action, Catalog, ContactKind, ContactReach, Craft, EthosAxis, Overview, Read, ReadEngine } from "../model";
+import type {
+  Action,
+  Catalog,
+  ContactKind,
+  ContactReach,
+  Craft,
+  EthosAxis,
+  Overview,
+  Read,
+  ReadEngine,
+  SchismCause,
+  ShockKind,
+  SimMode,
+  WorldMap,
+} from "../model";
 import { YEARS } from "../model";
-import { CONTACT_NAME, ETHOS_AXES, ETHOS_POLES, FAITH_NAME, PEOPLE_NAME, temperament } from "../lore";
+import type { Focus } from "./Pedia";
+import {
+  CONTACT_NAME,
+  ETHOS_AXES,
+  ETHOS_POLES,
+  FAITH_NAME,
+  landCardLabel,
+  PEOPLE_NAME,
+  SCHISM_CAUSE,
+  SHOCK_KIND,
+  SIM_MODE,
+  stateLabel,
+  temperament,
+} from "../lore";
 import { Modal } from "./Modal";
-import { Specimen } from "./Specimen";
 import { useAnswer } from "./Pending";
 
 /// "found" opens the language designer; the rest are here.
-export type DialogKind = "found" | "connect" | "shift" | "state" | "religion" | "craft" | "temper" | "law" | "meaning" | "word";
+export type DialogKind =
+  | "found"
+  | "connect"
+  | "conquer"
+  | "part"
+  | "shift"
+  | "state"
+  | "standard"
+  | "collapse"
+  | "religion"
+  | "convert"
+  | "schism"
+  | "craft"
+  | "shock"
+  | "temper"
+  | "pace"
+  | "law"
+  | "respell"
+  | "meaning"
+  | "word";
 export type InterventionKind = DialogKind | "settlement";
 /// A law to begin the form from: one the language took, written again.
 export interface LawDraft { title: string; source: string; variety: number }
 
 const TITLES: Record<Exclude<DialogKind, "found">, string> = {
   connect: "Two peoples meet",
+  conquer: "Conquer another people",
+  part: "Throw off rule or end dealings",
   shift: "A people takes up another language",
   state: "Found a state",
+  standard: "Choose a standard language",
+  collapse: "A state collapses",
   religion: FAITH_NAME.action,
+  convert: "Spread or take up a faith",
+  schism: "A branch breaks away",
   craft: "Teach a craft",
+  shock: "Hard times strike a land",
   temper: "A people's temper turns",
+  pace: "Simulation pace",
   law: "A sound change",
+  respell: "Reform spelling",
   meaning: "A meaning of your own",
-  word: "A word of your own",
+  word: "Coin, build, or borrow a word",
 };
 
 function ContactRecipient({ id, name, read }: { id: number; name: string; read: Read<ContactReach> | null }) {
@@ -55,6 +109,8 @@ export function ActionDialog({
   kind,
   catalog,
   overview,
+  map,
+  focus,
   engine,
   selected,
   lawDraft = null,
@@ -69,15 +125,19 @@ export function ActionDialog({
   retelling?: boolean;
   catalog: Catalog;
   overview: Overview;
+  map?: WorldMap;
+  focus?: Focus;
   engine: ReadEngine;
   selected: number;
   onClose: () => void;
-  onAction: (action: Action) => void;
+  onAction: (action: Action, afterYears?: number) => void;
 }) {
-  const communities = overview.communities.filter((c) => c.ended === null &&
+  const living = overview.communities.filter((c) => c.ended === null);
+  const communities = living.filter((c) =>
     (kind !== "state" || !overview.states.some((s) => s.fell === null &&
       (s.rulers === c.id || s.members.some((m) => m.community === c.id && m.left === null)))) &&
-    (kind !== "craft" || catalog.crafts.some((craft) => !c.crafts.includes(craft.id as Craft))));
+    (kind !== "craft" || catalog.crafts.some((craft) => !c.crafts.includes(craft.id as Craft))) &&
+    (kind !== "part" || overview.contacts.some((k) => k.a === c.id || k.b === c.id)));
   const first = communities.find((c) => c.id === selected)?.id ?? communities[0]?.id ?? -1;
   const others = communities.filter((c) => c.id !== first);
   const [community, setCommunity] = useState(first);
@@ -91,54 +151,159 @@ export function ActionDialog({
   const [axis, setAxis] = useState<EthosAxis>("martial");
   const [toward, setToward] = useState<1 | -1>(1);
   const [amount, setAmount] = useState(0.3);
-  const languages = overview.varieties.filter((v) => communities.some((c) => c.variety === v.id));
-  const chosen = overview.communities[first]?.variety;
+
+  // State standard / collapse
+  const standingStates = overview.states.filter((s) =>
+    s.fell === null && overview.communities[s.rulers]?.ended === null && (kind !== "standard" || s.standard === null));
+  const initialStateId = focus?.kind === "state" && standingStates.some((s) => s.id === focus.id)
+    ? focus.id
+    : standingStates.find((s) => s.rulers === selected)?.id ?? standingStates[0]?.id ?? -1;
+  const [stateId, setStateId] = useState(initialStateId);
+  const activeState = standingStates.find((s) => s.id === stateId) ?? standingStates[0] ?? null;
+
+  // Parting
+  const partners = overview.contacts
+    .filter((k) => k.a === community || k.b === community)
+    .map((k) => ({
+      id: k.a === community ? k.b : k.a,
+      kind: k.kind,
+      ruler: k.kind === "rule" ? k.a : null,
+    }))
+    .filter((p) => overview.communities[p.id]?.ended === null);
+  const [partWith, setPartWith] = useState(partners[0]?.id ?? -1);
+  const activePartner = partners.some((p) => p.id === partWith) ? partWith : (partners[0]?.id ?? -1);
+
+  // Faith conversion & schism
+  const availableFaiths = overview.religions.filter((r) => overview.communities.some((c) => c.faith === r.id));
+  const initialFaith = focus?.kind === "religion" && availableFaiths.some((r) => r.id === focus.id)
+    ? focus.id
+    : availableFaiths[0]?.id ?? -1;
+  const [faithId, setFaithId] = useState(initialFaith);
+  const activeFaithId = availableFaiths.some((r) => r.id === faithId) ? faithId : initialFaith;
+  const convertTargets = living.filter((c) => c.faith !== activeFaithId);
+  const activeConvertTarget = convertTargets.some((c) => c.id === community) ? community : (convertTargets[0]?.id ?? -1);
+  const teacher = overview.communities.find((c) => c.ended === null && c.faith === activeFaithId)
+    ?? overview.communities.find((c) => c.faith === activeFaithId);
+
+  const faithful = living.filter((c) => c.faith !== null);
+  const initialSchismPeople = focus?.kind === "religion"
+    ? (faithful.find((c) => c.faith === focus.id)?.id ?? faithful[0]?.id ?? -1)
+    : (faithful.find((c) => c.id === selected)?.id ?? faithful[0]?.id ?? -1);
+  const activeFaithful = faithful.find((c) => c.id === community) ?? faithful.find((c) => c.id === initialSchismPeople) ?? faithful[0] ?? null;
+  const parentFaith = activeFaithful && activeFaithful.faith !== null ? overview.religions[activeFaithful.faith] : null;
+  const rulesRealm = !!activeFaithful && overview.states.some((s) => s.fell === null && s.rulers === activeFaithful.id);
+  const faithAge = parentFaith ? overview.generation - parentFaith.founded : 0;
+  const canSuccession = !!parentFaith && parentFaith.parent === null && faithAge >= 1 && faithAge <= 6;
+  const schismCauses: { id: SchismCause; label: string }[] = [
+    { id: "reform", label: "Vernacular reform (sacred speech grown remote)" },
+    { id: "distance", label: "Far-flung faithful (distant shrines and lands)" },
+    ...(rulesRealm ? [{ id: "rule" as const, label: "Church of the realm (rulers break away)" }] : []),
+    ...(canSuccession ? [{ id: "succession" as const, label: "Dispute over the founder's successor" }] : []),
+  ];
+  const [schismCause, setSchismCause] = useState<SchismCause>("reform");
+  const activeSchismCause = schismCauses.some((c) => c.id === schismCause) ? schismCause : "reform";
+
+  // Ecological / demographic shocks
+  const inhabitedLands = [...new Set(living.flatMap((c) => c.lands))].sort((a, b) => a - b);
+  const initialRegion = focus?.kind === "land" && inhabitedLands.includes(focus.region)
+    ? focus.region
+    : people && inhabitedLands.includes(people.region)
+      ? people.region
+      : inhabitedLands[0] ?? -1;
+  const [shockRegion, setShockRegion] = useState(initialRegion);
+  const activeRegion = inhabitedLands.includes(shockRegion) ? shockRegion : initialRegion;
+  const [shock, setShock] = useState<ShockKind>("famine");
+
+  // Languages & spelling reform
+  const languages = overview.varieties.filter((v) => living.some((c) => c.variety === v.id));
+  const chosen = focus?.kind === "language" ? focus.variety : overview.communities[first]?.variety;
   const spoken = chosen !== undefined && languages.some((v) => v.id === chosen)
-    ? [...languages.filter((v) => v.id === chosen), ...languages.filter((v) => v.id !== chosen)] : languages;
+    ? [...languages.filter((v) => v.id === chosen), ...languages.filter((v) => v.id !== chosen)]
+    : languages;
+  const writtenLanguages = spoken.filter((v) => v.written !== null);
+  const [respellVariety, setRespellVariety] = useState(writtenLanguages[0]?.id ?? -1);
+  const activeRespell = writtenLanguages.some((v) => v.id === respellVariety) ? respellVariety : (writtenLanguages[0]?.id ?? -1);
+
+  // Simulation pace
+  const currentMode: SimMode = overview.simMode ?? (overview.ownLaws ? "own-laws" : "full");
+  const [paceMode, setPaceMode] = useState<SimMode>(currentMode);
+
   // The language forms stage their own action once the engine accepts it.
   const [staged, setStaged] = useState<Action | null>(null);
   const authored = kind === "law" || kind === "meaning" || kind === "word";
   const reach = useAnswer(open && kind === "connect" && !!people && other >= 0 && other !== community
     ? engine.contactReach(overview.point, community, other, contact) : null);
+  const conquestReach = useAnswer(open && kind === "conquer" && !!people && other >= 0 && other !== community
+    ? engine.contactReach(overview.point, community, other, "conquest") : null);
+
   const canSubmit = authored ? staged !== null :
+    kind === "pace" ? paceMode !== currentMode :
+    kind === "standard" || kind === "collapse" ? activeState !== null :
+    kind === "convert" ? activeConvertTarget >= 0 && !!teacher :
+    kind === "schism" ? activeFaithful !== null :
+    kind === "shock" ? activeRegion >= 0 :
+    kind === "respell" ? activeRespell >= 0 :
+    kind === "part" ? !!people && activePartner >= 0 :
+    kind === "conquer" ? !!people && other >= 0 && other !== community && conquestReach?.ok === true :
     !!people && (kind === "state" ? people.lands.includes(capital) :
       kind === "craft" ? !people.crafts.includes(craft) :
       kind === "temper" ? amount > 0 :
       kind === "connect" ? reach?.ok === true :
       kind === "religion" || communities.some((c) => c.id === other && c.id !== community));
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSubmit) return;
+  const buildAction = (): Action | null => {
+    if (!canSubmit) return null;
     switch (kind) {
       case "law": case "meaning": case "word":
-        onAction(staged!);
-        return;
+        return staged;
       case "connect":
-        onAction({ kind: "connect", a: community, b: other, intensity, contact });
-        return;
+        return { kind: "connect", a: community, b: other, intensity, contact };
+      case "conquer":
+        return { kind: "conquer", rulers: community, ruled: other, intensity };
+      case "part":
+        return { kind: "part", a: community, b: activePartner };
       case "shift":
-        onAction({ kind: "shift", community, toward: other });
-        return;
+        return { kind: "shift", community, toward: other };
       case "state":
-        onAction({ kind: "state", community, capital });
-        return;
+        return { kind: "state", community, capital };
+      case "standard":
+        return activeState ? { kind: "standard", rulers: activeState.rulers } : null;
+      case "collapse":
+        return activeState ? { kind: "collapse", rulers: activeState.rulers } : null;
       case "religion":
-        onAction({ kind: "religion", community });
-        return;
+        return { kind: "religion", community };
+      case "convert":
+        return teacher ? { kind: "convert", community: activeConvertTarget, from: teacher.id } : null;
+      case "schism":
+        return activeFaithful ? { kind: "schism", community: activeFaithful.id, cause: activeSchismCause } : null;
       case "craft":
-        onAction({ kind: "craft", community, craft });
-        return;
+        return { kind: "craft", community, craft };
+      case "shock":
+        return { kind: "shock", region: activeRegion, shock };
       case "temper":
-        onAction({ kind: "temper", community, axis, amount: toward * amount });
+        return { kind: "temper", community, axis, amount: toward * amount };
+      case "respell":
+        return { kind: "respell", variety: activeRespell };
+      case "pace":
+        return { kind: "pace", mode: paceMode };
     }
   };
 
-  const pick = (label: string, value: number, set: (n: number) => void, exclude?: number) => (
+  const submitAction = (afterYears?: number) => {
+    const action = buildAction();
+    if (action) onAction(action, afterYears);
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    submitAction();
+  };
+
+  const pick = (label: string, value: number, set: (n: number) => void, exclude?: number, list = communities) => (
     <label>
       {label}
       <select value={value} onChange={(e) => set(Number(e.target.value))}>
-        {communities
+        {list
           .filter((c) => c.id !== exclude)
           .map((c) => (
             <option key={c.id} value={c.id}>
@@ -157,15 +322,51 @@ export function ActionDialog({
     </label>
   );
 
+  const placeLabel = (region: number) =>
+    map ? landCardLabel(overview, map, region) : (overview.places.find((p) => p.region === region)?.names.at(-1)?.spelled ?? `Land ${region + 1}`);
+
   const body: ReactNode = (() => {
     switch (kind) {
       case "law":
-        return <LawDecision key={lawDraft ? `${lawDraft.variety}:${lawDraft.source}` : "fresh"} open={open} overview={overview} engine={engine} languages={spoken} draft={lawDraft} onStage={setStaged} />;
+        return <LawDecision key={lawDraft ? `${lawDraft.variety}:${lawDraft.source}` : "fresh"} open={open} overview={overview} engine={engine} languages={spoken} initialVariety={chosen} draft={lawDraft} onStage={setStaged} />;
       case "meaning":
         return <MeaningDecision open={open} overview={overview} engine={engine} onStage={setStaged} />;
       case "word":
-        return spoken.length ? <WordDecision open={open} overview={overview} engine={engine} languages={spoken} onStage={setStaged} />
+        return spoken.length ? <WordDecision open={open} overview={overview} engine={engine} languages={spoken} initialVariety={chosen} onStage={setStaged} />
           : <p className="muted">No living language can take a word.</p>;
+      case "respell":
+        return writtenLanguages.length === 0 ? (
+          <p className="muted">No living language is written yet. Teach a people writing or spread a scriptural faith first.</p>
+        ) : (
+          <>
+            <label>
+              Written language
+              <select value={activeRespell} onChange={(e) => setRespellVariety(Number(e.target.value))}>
+                {writtenLanguages.map((v) => (
+                  <option key={v.id} value={v.id}>{v.name}</option>
+                ))}
+              </select>
+            </label>
+            <p className="muted">
+              Scribes reform the orthography so every word and name is spelled again as it is spoken now.
+            </p>
+          </>
+        );
+      case "pace":
+        return (
+          <fieldset>
+            <legend>How history unfolds from year {overview.generation * YEARS}</legend>
+            {(["full", "own-laws", "guided", "studio"] as const).map((m) => (
+              <label key={m} className="choice contact-choice">
+                <input type="radio" name="pace-mode" checked={paceMode === m} onChange={() => setPaceMode(m)} />
+                <span>
+                  <strong>{SIM_MODE[m].name}</strong> · {SIM_MODE[m].summary}
+                  <small>{SIM_MODE[m].drives}</small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        );
       case "temper":
         return communities.length === 0 ? (
           <p className="muted">No living people is left to temper.</p>
@@ -202,6 +403,45 @@ export function ActionDialog({
             <p className="muted">A founder teaches a new faith. Its sacred language keeps the words and sounds used now.</p>
           </>
         );
+      case "convert":
+        return availableFaiths.length === 0 || convertTargets.length === 0 ? (
+          <p className="muted">No living people is left outside the founded faiths.</p>
+        ) : (
+          <>
+            <label>
+              Faith
+              <select value={activeFaithId} onChange={(e) => setFaithId(Number(e.target.value))}>
+                {availableFaiths.map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+            </label>
+            {pick("People", activeConvertTarget, setCommunity, undefined, convertTargets)}
+            <p className="muted">
+              They take up this faith, borrow or translate its sacred words according to its teaching, and gain writing if it keeps scripture.
+            </p>
+          </>
+        );
+      case "schism":
+        return faithful.length === 0 ? (
+          <p className="muted">No living people follows a founded faith yet.</p>
+        ) : (
+          <>
+            {pick("People breaking away", activeFaithful?.id ?? -1, setCommunity, undefined, faithful)}
+            <label>
+              Why they part{parentFaith ? ` from ${parentFaith.name}` : ""}
+              <select value={activeSchismCause} onChange={(e) => setSchismCause(e.target.value as SchismCause)}>
+                {schismCauses.map((c) => (
+                  <option key={c.id} value={c.id}>{c.label}</option>
+                ))}
+              </select>
+              <small>It broke from its parent {SCHISM_CAUSE[activeSchismCause]}.</small>
+            </label>
+            <p className="muted">
+              A reform schism translates teaching into their own speech and can stir purist renewal.
+            </p>
+          </>
+        );
       case "craft":
         return communities.length === 0 ? (
           <p className="muted">No living people lacks a craft.</p>
@@ -223,6 +463,35 @@ export function ActionDialog({
             <p className="muted">They come upon this craft and find words for it.</p>
           </>
         );
+      case "shock":
+        return inhabitedLands.length === 0 ? (
+          <p className="muted">No land is held by a living people.</p>
+        ) : (
+          <>
+            <label>
+              Land
+              <select value={activeRegion} onChange={(e) => setShockRegion(Number(e.target.value))}>
+                {inhabitedLands.map((region) => {
+                  const holders = living.filter((c) => c.lands.includes(region)).map((c) => c.name).join(", ");
+                  return (
+                    <option key={region} value={region}>
+                      {placeLabel(region)} ({holders})
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+            <label>
+              Hardship
+              <select value={shock} onChange={(e) => setShock(e.target.value as ShockKind)}>
+                {(Object.keys(SHOCK_KIND) as ShockKind[]).map((k) => (
+                  <option key={k} value={k}>{SHOCK_KIND[k].name}</option>
+                ))}
+              </select>
+              <small>{SHOCK_KIND[shock].drives}</small>
+            </label>
+          </>
+        );
       case "state":
         return (
           <>
@@ -239,7 +508,7 @@ export function ActionDialog({
                   <select value={capital} onChange={(e) => setCapital(Number(e.target.value))}>
                     {people?.lands.map((region) => (
                       <option key={region} value={region}>
-                        {overview.places.find((p) => p.region === region)?.names.at(-1)?.spelled ?? `Land ${region + 1}`}
+                        {placeLabel(region)}
                         {region === people.region ? " (heart land)" : ""}
                       </option>
                     ))}
@@ -248,6 +517,90 @@ export function ActionDialog({
                 <p className="muted">They organize a realm around this capital. Tribute will feed its city, and in time its court’s speech may become a standard language.</p>
               </>
             )}
+          </>
+        );
+      case "standard":
+        return standingStates.length === 0 ? (
+          <p className="muted">Every standing state already has a standard language, or no state stands now.</p>
+        ) : (
+          <>
+            <label>
+              State
+              <select value={activeState?.id ?? -1} onChange={(e) => setStateId(Number(e.target.value))}>
+                {standingStates.map((s) => (
+                  <option key={s.id} value={s.id}>{stateLabel(overview, s.id)} (ruled by the {overview.communities[s.rulers].name})</option>
+                ))}
+              </select>
+            </label>
+            <p className="muted">
+              Fixes the rulers’ speech as the realm’s written court standard. Kindred dialects level toward it and its changes slow.
+            </p>
+          </>
+        );
+      case "collapse":
+        return standingStates.length === 0 ? (
+          <p className="muted">No standing state can collapse right now.</p>
+        ) : (
+          <>
+            <label>
+              State
+              <select value={activeState?.id ?? -1} onChange={(e) => setStateId(Number(e.target.value))}>
+                {standingStates.map((s) => (
+                  <option key={s.id} value={s.id}>{stateLabel(overview, s.id)} (ruled by the {overview.communities[s.rulers].name})</option>
+                ))}
+              </select>
+            </label>
+            <p className="muted">
+              The realm falls apart, its subject peoples go free, and any written court standard is fixed as a classical language.
+            </p>
+          </>
+        );
+      case "conquer":
+        return communities.length < 2 ? (
+          <p className="muted">There is no other living people to conquer.</p>
+        ) : (
+          <>
+            {pick("Conquering people", community, (id) => {
+              setCommunity(id);
+              if (other === id) setOther(communities.find((c) => c.id !== id)?.id ?? -1);
+            })}
+            <label>
+              Conquered people
+              <select value={other} onChange={(e) => setOther(Number(e.target.value))}>
+                {communities.filter((c) => c.id !== community).map((c) => <ContactRecipient
+                  key={c.id} id={c.id} name={c.name}
+                  read={open ? engine.contactReach(overview.point, community, c.id, "conquest") : null} />)}
+              </select>
+            </label>
+            <p className={conquestReach?.ok === false ? "notice error" : "muted small"} role="status">
+              {!conquestReach ? "Checking reach…" : conquestReach.ok
+                ? "Within reach of conquest. Even a smaller or nomadic people can rule a wealthier neighbour, founding a realm or in time taking up their subjects’ speech."
+                : `Out of reach: ${conquestReach.reason}`}
+            </p>
+            {slider("Tightness of rule", intensity, setIntensity, "How closely the rulers govern and tax the conquered.")}
+          </>
+        );
+      case "part":
+        return communities.length === 0 ? (
+          <p className="muted">No living people has active dealings or foreign rule to end.</p>
+        ) : (
+          <>
+            {pick(PEOPLE_NAME, community, setCommunity)}
+            <label>
+              End dealings with
+              <select value={activePartner} onChange={(e) => setPartWith(Number(e.target.value))}>
+                {partners.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {overview.communities[p.id].name} ({p.ruler !== null
+                      ? (p.ruler === community ? "their subject" : "their rulers")
+                      : CONTACT_NAME[p.kind].toLowerCase()})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="muted">
+              Ends their contact at once. When a subject people throws off rule, it leaves the realm and its temper turns warlike.
+            </p>
           </>
         );
       case "connect":
@@ -297,6 +650,8 @@ export function ActionDialog({
     }
   })();
 
+  const showRun250 = !retelling && kind !== "meaning" && kind !== "pace";
+
   return (
     <Modal
       open={open}
@@ -308,13 +663,26 @@ export function ActionDialog({
           <button type="button" onClick={onClose}>
             Cancel
           </button>
+          {showRun250 ? (
+            <button
+              type="button"
+              disabled={!canSubmit}
+              onClick={() => submitAction(250)}
+            >
+              Decide and run 250y
+            </button>
+          ) : null}
           <button
             type="submit"
             form={`form-${kind}`}
             className="primary"
             disabled={!canSubmit}
           >
-            {kind === "law" ? "Let it happen" : kind === "meaning" ? "Add this meaning" : kind === "word" ? "Give them this word" : "Make this decision"}
+            {kind === "law" ? "Let it happen"
+              : kind === "meaning" ? "Add this meaning"
+              : kind === "word" ? "Give them this word"
+              : kind === "pace" ? "Set this pace"
+              : "Make this decision"}
           </button>
         </>
       }

@@ -11,7 +11,7 @@ import type {
   Read,
   Comparison,
   ClimateView,
-  ContactKind,
+  ContactReachKind,
   ContactReach,
   Forming,
   FoundingTraits,
@@ -167,7 +167,7 @@ class Reading implements ReadEngine {
   settlement(point: HistoryPoint, community: number, intent: SettlementIntent, share: number, destination: number | null) {
     return this.ask<SettlementPreview>("settlement", JSON.stringify(point), community, intent, share, destination ?? -1);
   }
-  contactReach(point: HistoryPoint, a: number, b: number, contact: ContactKind) {
+  contactReach(point: HistoryPoint, a: number, b: number, contact: ContactReachKind) {
     return this.ask<ContactReach>("contactReach", JSON.stringify(point), a, b, contact);
   }
   lawChoices(point: HistoryPoint, variety: number) { return this.ask<LawChoice[]>("lawChoices", JSON.stringify(point), variety); }

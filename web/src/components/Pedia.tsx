@@ -28,7 +28,7 @@ import {
 import type { Annal, Catalog, CityView, Community, Craft, CraftView, DecisionView, ReadEngine, Ethos, HistoryPoint, HolyLand, LakeNamesView, LawOccurrenceRef, MeaningSet, NotebookNote, Overview, Read, ReligionView, RenderingRow, RiverNamesView, ShrineKind, StateView, Subject, Variety, WordMap, WordTable, WorldMap } from "../model";
 import { YEARS } from "../model";
 import { resolveMeanings } from "../quarry";
-import { causePhrase, CHRONICLE, CONTACT_NAME, countWord, ETHOS_AXES, ETHOS_POLES, EVENT_KIND, faithTeaching, FAITH_HOW, FAITH_NAME, FALL_NAME, howCame, howNamed, hue, landCardLabel, LEG_BY, LIVELIHOOD_NAME, otherNames, peopleLabel, peoplePhrases, RISE_NAME, SCHISM_CAUSE, seasonalPhrase, stateLabel, STRONG, temperament, TENET_NOUN, TERRAIN_NAME, unnamedName, weatherDeparture } from "../lore";
+import { causePhrase, CHRONICLE, CONTACT_NAME, countWord, ETHOS_AXES, ETHOS_POLES, EVENT_KIND, faithTeaching, FAITH_HOW, FAITH_NAME, FALL_NAME, howCame, howNamed, hue, landCardLabel, LEG_BY, LIVELIHOOD_NAME, otherNames, peopleLabel, peoplePhrases, RISE_NAME, SCHISM_CAUSE, seasonalPhrase, SIM_MODE, stateLabel, STRONG, temperament, TENET_NOUN, TERRAIN_NAME, unnamedName, weatherDeparture } from "../lore";
 import { cityLabel, continentLabel, waterLabel, weatherZoneLabel } from "../lore";
 import { filterHistory, findAnnal, individualAnnals, relatedMoments, searchText, subjectHistory, HISTORY_GROUPS, INITIAL_HISTORY, type HistoryView } from "../history";
 import { eraBirths, eras, isQuiet, languageEraChange, quietLine, quietRuns, quietSummary, spanSummary, speechLine, type Era, type EraYear } from "../eras";
@@ -455,24 +455,43 @@ function focusTone(focus: Focus, overview: Overview, blindDesk = false): string 
 
 function subjectDecisions(focus: Focus, context: Context): ReactNode {
   const { overview } = context;
+  if (context.running != null) return null;
   switch (focus.kind) {
-    case "world":
-      return context.running == null && overview.communities.some((c) => c.ended === null)
-        ? <Decisions community={-1} context={context} choices={[["meaning", "A meaning of your own"]]} label="Decide for this world" />
-        : null;
+    case "world": {
+      const hasLiving = overview.communities.some((c) => c.ended === null);
+      return <Decisions community={-1} context={context} choices={[
+        ["pace", "Simulation pace…"],
+        ["found", "A new people arrives"],
+        ...(hasLiving ? [["shock", "Famine, pestilence, or flood"], ["meaning", "A meaning of your own"]] as [InterventionKind, string][] : []),
+      ]} label="Decide for this world" />;
+    }
     case "language": {
+      const v = overview.varieties[focus.variety];
       const speakers = overview.communities.filter((c) => c.ended === null && c.variety === focus.variety);
-      return <Decisions community={speakers[0]?.id ?? -1} context={context} choices={[["law", "A sound change"], ["word", "A word of your own"]]} disabled={!speakers.length} label="Decide for this language" />;
+      return <Decisions community={speakers[0]?.id ?? -1} context={context} choices={[
+        ["law", "A sound change"],
+        ["word", "Coin, build, or borrow a word"],
+        ...(v?.written !== null ? [["respell", "Reform spelling"] as [InterventionKind, string]] : []),
+      ]} disabled={!speakers.length} label="Decide for this language" />;
     }
     case "people": {
       const c = overview.communities[focus.id];
       if (!c || c.ended !== null) return null;
       const realm = overview.states.find((s) => s.fell === null && (s.rulers === c.id || s.members.some((m) => m.community === c.id && m.left === null)));
+      const hasContacts = overview.contacts.some((k) => k.a === c.id || k.b === c.id);
+      const otherPeople = overview.communities.some((p) => p.ended === null && p.id !== c.id);
+      const convertible = overview.religions.some((r) => r.id !== c.faith && overview.communities.some((p) => p.faith === r.id));
       return <Decisions community={c.id} context={context} choices={[
-        ["settlement", "Settle, divide, or move"], ["connect", "Meet another people"], ["shift", "Take up another language"],
+        ["settlement", "Settle, divide, or move"],
+        ...(otherPeople ? [["conquer", "Conquer another people"], ["connect", "Meet another people"]] as [InterventionKind, string][] : []),
+        ...(hasContacts ? [["part", "Throw off rule or end dealings"] as [InterventionKind, string]] : []),
+        ...(otherPeople ? [["shift", "Take up another language"] as [InterventionKind, string]] : []),
         ...(!realm ? [["state", "Found a state"] as [InterventionKind, string]] : []),
         ["religion", FAITH_NAME.action],
+        ...(convertible ? [["convert", "Take up a faith"] as [InterventionKind, string]] : []),
+        ...(c.faith !== null ? [["schism", "Break into a schism"] as [InterventionKind, string]] : []),
         ...(c.crafts.length < context.catalog.crafts.length ? [["craft", "Teach a craft"] as [InterventionKind, string]] : []),
+        ["shock", "Hard times on their land"],
         ["temper", "Their temper turns"],
       ]} />;
     }
@@ -480,14 +499,36 @@ function subjectDecisions(focus: Focus, context: Context): ReactNode {
       const state = overview.states[focus.id];
       const rulers = state ? overview.communities[state.rulers] : undefined;
       return state && state.fell === null && rulers && rulers.ended === null
-        ? <Decisions community={rulers.id} context={context} choices={[["religion", FAITH_NAME.action], ["craft", "Teach a craft"], ["temper", "Their temper turns"]]} />
+        ? <Decisions community={rulers.id} context={context} choices={[
+          ...(state.standard === null ? [["standard", "Choose a standard language"] as [InterventionKind, string]] : []),
+          ["collapse", "This state collapses"],
+          ["conquer", "Conquer another people"],
+          ["religion", FAITH_NAME.action],
+          ["craft", "Teach a craft"],
+          ["temper", "Their temper turns"],
+        ]} />
         : null;
     }
     case "religion": {
       const religion = overview.religions[focus.id];
-      return religion && overview.communities[religion.people]?.ended === null
-        ? <Decisions community={religion.people} context={context} choices={[["connect", "Meet another people"], ["craft", "Teach a craft"], ["temper", "Their temper turns"]]} />
-        : null;
+      if (!religion) return null;
+      const founderLiving = overview.communities[religion.people]?.ended === null;
+      const canConvert = overview.communities.some((c) => c.ended === null && c.faith !== religion.id)
+        && overview.communities.some((c) => c.faith === religion.id);
+      const choices: [InterventionKind, string][] = [
+        ...(canConvert ? [["convert", "Spread this faith"] as [InterventionKind, string]] : []),
+        ...(religion.followers.length > 0 ? [["schism", "A branch breaks away"] as [InterventionKind, string]] : []),
+        ...(founderLiving ? [["connect", "Meet another people"], ["temper", "Their temper turns"]] as [InterventionKind, string][] : []),
+      ];
+      return choices.length ? <Decisions community={religion.followers[0] ?? religion.people} context={context} choices={choices} /> : null;
+    }
+    case "land": {
+      if (context.map.regions[focus.region]?.terrain === "sea") return null;
+      const dwellers = overview.communities.filter((c) => c.ended === null && c.lands.includes(focus.region));
+      return <Decisions community={dwellers[0]?.id ?? -1} context={context} choices={[
+        ...(dwellers.length ? [["shock", "Famine, pestilence, or flood"] as [InterventionKind, string]] : []),
+        ["found", "A new people arrives"],
+      ]} label="Decide for this land" />;
     }
     default:
       return null;
@@ -1121,9 +1162,12 @@ function untoldDecisions(annals: Annal[], decisions: DecisionView[], generation:
 
 const DECISION_GROUP: Record<DecisionView["kind"], HistoryView["group"]> = {
   settle: "Peoples & journeys", found: "Peoples & journeys", "found-related": "Peoples & journeys",
-  connect: "Peoples & journeys", shift: "Languages & words", state: "Rule & cities",
-  religion: "Faith & ideas", craft: "Faith & ideas", temper: "Land & livelihood", law: "Languages & words",
-  authored: "Languages & words", meaning: "Languages & words", word: "Languages & words",
+  connect: "Peoples & journeys", conquer: "Rule & cities", part: "Peoples & journeys",
+  shift: "Languages & words", state: "Rule & cities", standard: "Languages & words", collapse: "Rule & cities",
+  religion: "Faith & ideas", convert: "Faith & ideas", schism: "Faith & ideas",
+  craft: "Faith & ideas", shock: "Land & livelihood", temper: "Land & livelihood", pace: "All events",
+  law: "Languages & words", authored: "Languages & words", respell: "Languages & words",
+  meaning: "Languages & words", word: "Languages & words", "build-word": "Languages & words",
 };
 
 function filterDecisions(decisions: DecisionView[], overview: Overview, view: HistoryView): DecisionView[] {
@@ -1414,6 +1458,12 @@ function WorldCard({ context }: { context: Context }) {
       <ol aria-live="polite">{told.map((annal) => <li key={annal.id}><span className="frontispiece-when">{annal.generation * YEARS}</span><span><Told text={annal.text} names={annal.names} go={context.go} /></span></li>)}</ol>
       <button type="button" onClick={context.onStopRun}><Square size={13} aria-hidden="true" /> Stop here</button>
     </section>}
+    {overview.simMode && overview.simMode !== "full" ? (
+      <p className="muted small">
+        Pace: <strong>{SIM_MODE[overview.simMode].name}</strong> ({SIM_MODE[overview.simMode].summary.toLowerCase()}).{" "}
+        <button type="button" className="link" onClick={() => context.onDialog("pace", -1)}>Change pace…</button>
+      </p>
+    ) : null}
     {subjectDecisions({ kind: "world" }, context)}
     <FrontispiecePeoples peoples={peoples} context={context} />
     <Leaf id="crafts" title="Crafts" summary={<p>{crafts.length ? <Joined items={crafts} link={(craft) => <CraftLink craft={craft.id} context={context} />} /> : <span className="muted">No people has a craft yet.</span>}</p>}>
@@ -2313,6 +2363,7 @@ function LandCard({ region, context }: { region: number; context: Context }) {
         title={landCardLabel(overview, map, region)}
         sub={now ? <span className="ipa">/{now.ipa}/</span> : null}
       />
+      {subjectDecisions({ kind: "land", region }, context)}
       <Facts
         rows={[
           ["Land", terrain(region, context)],

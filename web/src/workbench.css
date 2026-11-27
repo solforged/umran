@@ -427,6 +427,9 @@ kbd { font: .75rem var(--serif); color: var(--ink-soft); border: 1px solid var(-
 .law-preview { display: grid; gap: .5rem; }
 .law-preview .table-wrap { max-height: 18rem; }
 .law-preview-names li { font-size: var(--dense-size); }
+.law-step { color: var(--ink-soft); }
+.law-scratch-results { padding: .45rem .65rem; border: 1px solid var(--line); border-radius: var(--radius); background: color-mix(in oklch, var(--paper) 92%, var(--ink) 8%); }
+.law-scratch-results > p { margin: 0 0 .25rem; }
 .law-rules { margin: 0 0 .35rem; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: .25rem .9rem; font-size: var(--dense-size); }
 .law-rules code { font-family: var(--code); }
 .form .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .8rem; }

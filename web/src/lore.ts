@@ -39,7 +39,7 @@ import {
   WholeWord,
   type LucideIcon,
 } from "lucide-react";
-import type { AgreementKind, AgreementRole, AgreementView, Annal, ClimateView, Community, ContactKind, Ethos, EthosAxis, Law, LawPreview, Livelihood, MeaningRelation, MeaningTier, Mechanism, Overview, PlaceExonym, PlaceName, PronounCase, ReadEngine, ReligionView, Rendering, RuleStatus, SchismCause, Seasons, StateView, StressRule, Tenet, Terrain, TravelLeg, WorldMap } from "./model";
+import type { AgreementKind, AgreementRole, AgreementView, Annal, ClimateView, Community, ContactKind, Ethos, EthosAxis, Law, LawPreview, Livelihood, MeaningRelation, MeaningTier, Mechanism, Overview, PlaceExonym, PlaceName, PronounCase, ReadEngine, ReligionView, Rendering, RuleStatus, SchismCause, Seasons, ShockKind, SimMode, StateView, StressRule, Tenet, Terrain, TravelLeg, WorldMap } from "./model";
 import { YEARS } from "./model";
 import { findAnnal } from "./history";
 
@@ -191,6 +191,52 @@ export const SCHISM_CAUSE: Record<SchismCause, string> = {
   rule: "when a realm would answer to no church beyond its own",
   reform: "when the faithful no longer understood its sacred speech",
   succession: "in a quarrel over who should follow the founder",
+};
+
+export const SIM_MODE: Record<SimMode, { name: string; summary: string; drives: string }> = {
+  full: {
+    name: "Full history",
+    summary: "Living society and speech",
+    drives: "Peoples grow, part, move, conquer, and trade on their own, and sound laws and loans arise as history unfolds.",
+  },
+  "own-laws": {
+    name: "Author's sound laws",
+    summary: "Living society, your sound changes",
+    drives: "Peoples, states, faiths, and loans unfold on their own, while only the sound laws you write or choose apply.",
+  },
+  guided: {
+    name: "Guided history",
+    summary: "Still borders, living speech",
+    drives: "Peoples, borders, states, and weather stay still unless you decide otherwise, while languages still borrow, coin, and change sound.",
+  },
+  studio: {
+    name: "Language studio",
+    summary: "Still world and speech",
+    drives: "Neither society nor sound changes unbidden. Years advance only to date the laws, words, and historical turns you choose.",
+  },
+};
+
+export const SHOCK_KIND: Record<ShockKind, { name: string; drives: string }> = {
+  famine: {
+    name: "Famine",
+    drives: "Cuts the harvest on this land, so its dwellers suffer hardship and grow restless or devout.",
+  },
+  plague: {
+    name: "Pestilence",
+    drives: "Strikes every people holding this land, thinning their numbers and testing their states and cities.",
+  },
+  drought: {
+    name: "Failed rains",
+    drives: "Parches fields and pasture on this land and records a seasonal drought in the chronicle.",
+  },
+  "hard-winter": {
+    name: "Hard winter",
+    drives: "Freezes herds and stores on this land and records a hard winter in the chronicle.",
+  },
+  flood: {
+    name: "Great flood",
+    drives: "Sweeps river-fed fields on this land and records a flood in the chronicle.",
+  },
 };
 
 /// Where a language puts the stress of a word.

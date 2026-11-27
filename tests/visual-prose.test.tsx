@@ -1,8 +1,12 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
+import { initSync } from "../web/src/wasm/umran_web";
+import { ActionDialog } from "../web/src/components/ActionDialog";
+import { WordDecision } from "../web/src/components/AuthorDecisions";
 import { GrammarSketch, type ChapterContext } from "../web/src/components/LanguageChapter";
 import { quietLine, quietRuns, quietSummary, spanSummary, speechLine, type EraYear } from "../web/src/eras";
-import type { Annal, Overview, Variety } from "../web/src/model";
+import type { Annal, Catalog, Overview, ReadEngine, Variety } from "../web/src/model";
 
 const quiet = (kind: Annal["kind"], members: Annal[] = []) => ({
   kind, members, text: "Recorded activity.", languages: [], variety: null,
@@ -85,5 +89,62 @@ describe("harmony marker presentation", () => {
   test("omit also when no additional form remains", () => {
     expect(render(["ry", "ry"])).not.toContain("by vowel harmony also");
     expect(render([])).not.toContain("by vowel harmony also");
+  });
+});
+
+describe("what-if decisions, simulation pace, and word builder", () => {
+  const catalog = { crafts: [{ id: "writing", name: "Writing", description: "Script." }], contacts: [] } as unknown as Catalog;
+  const overview = {
+    telling: 0,
+    atTip: true,
+    ownLaws: false,
+    simMode: "full",
+    point: { action: 2, offset: 0 },
+    mutation: 1,
+    generation: 4,
+    latest: 4,
+    communities: [
+      { id: 0, name: "Tal", ended: null, variety: 0, region: 1, lands: [1], crafts: ["writing"], faith: 0, ethos: { martial: 0, open: 0, pious: 0, hierarchical: 0, roving: 0, seaward: 0 } },
+      { id: 1, name: "Iffi", ended: null, variety: 1, region: 2, lands: [2], crafts: [], faith: null, ethos: { martial: 0, open: 0, pious: 0, hierarchical: 0, roving: 0, seaward: 0 } },
+    ],
+    varieties: [
+      { id: 0, name: "Talic", spoken: true, born: 0, written: 2, consonants: ["t", "l"], vowels: ["a", "i"] },
+      { id: 1, name: "Iffic", spoken: true, born: 0, written: null, consonants: ["f"], vowels: ["i"] },
+    ],
+    states: [{ id: 0, name: "Talon", rulers: 0, members: [], fell: null, standard: 2 }],
+    religions: [{ id: 0, name: "Solari", people: 0, founded: 1, parent: null, followers: [0] }],
+    contacts: [{ a: 0, b: 1, kind: "rule", intensity: 0.7 }],
+    places: [{ region: 1, names: [{ spelled: "Talar" }], exonyms: [] }],
+  } as unknown as Overview;
+  const engine = {} as ReadEngine;
+
+  test("pace dialog offers all four modes without counterfactual 250y button", () => {
+    const html = renderToStaticMarkup(
+      <ActionDialog open={false} kind="pace" catalog={catalog} overview={overview} engine={engine} selected={0} onClose={() => undefined} onAction={() => undefined} />,
+    );
+    expect(html).toContain("Full history");
+    expect(html).toContain("Author&#x27;s sound laws");
+    expect(html).toContain("Guided history");
+    expect(html).toContain("Language studio");
+    expect(html).not.toContain("Decide and run 250y");
+  });
+
+  test("historical decisions offer counterfactual Decide and run 250y", () => {
+    const html = renderToStaticMarkup(
+      <ActionDialog open={false} kind="collapse" catalog={catalog} overview={overview} engine={engine} selected={0} onClose={() => undefined} onAction={() => undefined} />,
+    );
+    expect(html).toContain("Talon (ruled by the Tal)");
+    expect(html).toContain("Decide and run 250y");
+  });
+
+  test("word builder offers root, compound, derived, and loan tabs", () => {
+    initSync({ module: readFileSync(new URL("../web/src/wasm/umran_web_bg.wasm", import.meta.url)) });
+    const html = renderToStaticMarkup(
+      <WordDecision open={false} overview={overview} engine={engine} languages={overview.varieties} onStage={() => undefined} />,
+    );
+    expect(html).toContain("Fresh root");
+    expect(html).toContain("Compound");
+    expect(html).toContain("Derive");
+    expect(html).toContain("Borrow");
   });
 });

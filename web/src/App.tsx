@@ -60,17 +60,24 @@ const EVENT_LIMIT = 400;
 /// The form that makes a decision of each kind again. A founding and a
 /// settlement have their own screens, so they have none here.
 const DECISION_DIALOG: Partial<Record<DecisionView["kind"], DialogKind>> = {
-  connect: "connect", shift: "shift", state: "state", religion: "religion", craft: "craft",
-  temper: "temper", law: "law", authored: "law", meaning: "meaning", word: "word",
+  connect: "connect", conquer: "conquer", part: "part", shift: "shift",
+  state: "state", standard: "standard", collapse: "collapse",
+  religion: "religion", convert: "convert", schism: "schism",
+  craft: "craft", shock: "shock", temper: "temper", pace: "pace",
+  law: "law", authored: "law", respell: "respell",
+  meaning: "meaning", word: "word", "build-word": "word",
 };
 /// A chronicle sentence without its emphasis marks.
 const plain = (text: string) => text.replace(/\*/g, "");
 
 const DECISION_NAME: Record<DecisionView["kind"], string> = {
   settle: "the settlement", found: "the founding", "found-related": "the founding",
-  connect: "the contact", shift: "the language shift", state: "the state decision",
-  religion: "the faith decision", craft: "the craft decision", temper: "the change of temper", law: "the sound law",
-  authored: "the sound law", meaning: "the meaning", word: "the word",
+  connect: "the contact", conquer: "the conquest", part: "the parting",
+  shift: "the language shift", state: "the state decision", standard: "the court standard", collapse: "the collapse",
+  religion: "the faith decision", convert: "the conversion", schism: "the schism",
+  craft: "the craft decision", shock: "the hard times", temper: "the change of temper", pace: "the simulation pace",
+  law: "the sound law", authored: "the sound law", respell: "the spelling reform",
+  meaning: "the meaning", word: "the word", "build-word": "the built word",
 };
 
 type View =
@@ -148,6 +155,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [branchedFrom, setBranchedFrom] = useState<{ id: number; name: string } | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [newerBook, setNewerBook] = useState<string | null>(null);
   const openedBook = useRef<OpenBookSave | null>(null);
@@ -385,6 +393,7 @@ export default function App() {
     }
     setError(null);
     setInfo(null);
+    setBranchedFrom(null);
     setVersion((v) => v + 1);
     setView({ kind: "book", id });
     if (fresh) setUnsaved(true);
@@ -445,7 +454,7 @@ export default function App() {
   const applyRoute = useCallback((destination: Route) => {
     routeRef.current = destination;
     setRoute(destination);
-    setDialog(null); setCompareWith(null); setFirstRun(null); setError(null);
+    setDialog(null); setCompareWith(null); setBranchedFrom(null); setFirstRun(null); setError(null);
     if (destination.kind === "world") {
       if (readyId.current === destination.id && openedBook.current?.id === destination.id && engine.current && placeRef.current.frame) {
         ++openingRequest.current;
@@ -605,20 +614,30 @@ export default function App() {
   }), [frame, show]);
 
   const run = useCallback(
-    async (action: Action, from: Overview | null = overview) => {
+    async (action: Action, from: Overview | null = overview, afterYears?: number) => {
       const current = engine.current;
       if (!current || !from) return;
+      const prior = !from.atTip || from.latest > from.generation
+        ? { id: from.telling, name: from.tellings.find((t) => t.id === from.telling)?.name ?? "the earlier telling" }
+        : null;
       pendingWrites.current++;
       try {
         await current.actAt({ telling: from.telling, point: from.point }, from.mutation, action);
-        await changed(from);
+        await changed(from, (after) => {
+          if (prior && after.overview.telling !== prior.id) setBranchedFrom(prior);
+          if (afterYears && afterYears > 0) {
+            const target = after.overview.generation * YEARS + afterYears;
+            startWriting(target);
+            setFirstRun(target);
+          }
+        });
         persist();
       } catch (e) {
         setError(message(e));
       }
       finally { pendingWrites.current--; }
     },
-    [overview, changed, persist],
+    [overview, changed, persist, startWriting],
   );
 
   // Acting while viewing the past begins another telling from there; the
@@ -671,7 +690,7 @@ export default function App() {
       const last = await world.read(telling).latest();
       await show({ telling, point: null, viewing: at === undefined || at >= last ? null : at }, () => {
         setInitialFocus(focus ?? null); setTellingVersion((v) => v + 1);
-        setCompareWith(null); setError(null);
+        setCompareWith(null); setBranchedFrom(null); setError(null);
       });
     } catch (e) { setError(`This telling could not be read: ${message(e)}. Its saved telling is still kept.`); }
   }, [show]);
@@ -1014,6 +1033,17 @@ export default function App() {
           void openBook(id, place);
         }}>Open the newer version</button>
       </p> : null}
+      {branchedFrom && overview.tellings.some((t) => t.id === branchedFrom.id) ? (
+        <p className="notice" role="status">
+          This began another telling from {branchedFrom.name}.{" "}
+          <button type="button" className="link" onClick={() => setCompareWith(branchedFrom.id)}>
+            Compare speech and fortunes
+          </button>{" "}
+          <button type="button" className="link" onClick={() => setBranchedFrom(null)}>
+            Dismiss
+          </button>
+        </p>
+      ) : null}
       {info ? (
         <p className="notice" role="status">
           {info} <button type="button" className="link" onClick={() => setInfo(null)}>Dismiss</button>
@@ -1090,14 +1120,16 @@ export default function App() {
         retelling={revising !== null}
         catalog={catalog}
         overview={overview}
+        map={worldMap}
+        focus={focus}
         engine={frame.reading}
         selected={selected}
         onClose={() => { setDialog(null); setRevising(null); }}
-        onAction={(action) => {
+        onAction={(action, afterYears) => {
           setDialog(null);
           setRevising(null);
           if (revising) void retell(revising.telling, revising.decision, action);
-          else perform(action);
+          else void perform(action, overview, afterYears);
         }}
       />
     ) : null;

@@ -205,17 +205,38 @@ happened in the same year.
 
 ![A territorial division preview, with remaining and departing peoples and a new heart chosen for the settlers](images/settlement.jpg)
 
-A language's **Decide…** menu and the frontispiece offer three ways to
-shape its speech:
+From a people's, state's, faith's, or land's **Decide…** menu, you can also
+test historical turns: send a people to conquer a neighbour within reach,
+end dealings or throw off rule, adopt a court standard, collapse a realm so
+its standard becomes a classical language, spread or divide a faith, or
+strike a land with famine, pestilence, drought, hard winter, or flood. On
+any historical or language decision, **Decide and run 250y** applies the
+decision and runs an era forward at once. When you decide from a past year,
+a banner links straight to comparing speech and fortunes against the
+earlier telling.
+
+From the world's **Decide…** menu, **Simulation pace…** switches how much
+changes on its own from that year onward: full history, your own sound laws
+over a living world, guided history with still borders and living speech,
+or a still studio where years pass only to date what you choose.
+
+A language's **Decide…** menu and the frontispiece offer ways to shape
+speech directly:
 
 - **A sound change** previews every catalog law against the language's
   words and names, or takes a law written in notation (`h > ∅ / V _ V`,
   `stress > penult`). A law can also add a sound (`∅ > e / # _ sC`), swap
   two (`sk > ks`), merge two (`ai > e`), split one (`e > je`), and rule a
-  neighbour out (`t > d / !s _`). Each rule is read back in plain words. Every changed
-  word, grammatical form, and name is shown before applying it.
-- **A word of your own** gives a language a form for any meaning, in the
-  catalog's sounds. Sound change wears it like any other word.
+  neighbour out (`t > d / !s _`). Multi-rule cascades show intermediate
+  forms step by step, and optional scratch words test rules without
+  entering the lexicon. Every changed word, grammatical form, and name is
+  shown before applying it.
+- **Coin, build, or borrow a word** gives a language a fresh root in the
+  catalog's sounds, builds a compound or derived word through its own
+  morphology, or borrows a word from any living or classical language
+  through its ear. Sound change wears the new word like any other.
+- **Reform spelling** resets a written language's orthography to match how
+  its words are spoken now.
 - **A meaning of your own** adds a concept the catalog lacks, with its
   kind, field, borrowability, and the meaning it derives from. Every living
   language finds a word for it in the years that follow, and a founding

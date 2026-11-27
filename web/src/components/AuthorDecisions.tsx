@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LawDraft } from "./ActionDialog";
-import type { Action, AuthoredLaw, LawPreview, LawRequest, Meaning, MeaningClass, MeaningField, MeaningRelation, MeaningTier, Overview, ReadEngine, Variety } from "../model";
+import type { Action, LawPreview, LawRequest, Meaning, MeaningClass, MeaningField, MeaningRelation, MeaningTier, Overview, ReadEngine, Variety, WordBuild } from "../model";
 import { YEARS } from "../model";
 import { attempt, checkLaw } from "../engine";
 import { capitalized, MEANING_CLASS, MEANING_RELATION, MEANING_TIER, NAME_KIND, RULE_TROUBLE, STRESS_RULE } from "../lore";
@@ -59,11 +59,28 @@ function LawPreviewTable({ preview }: { preview: LawPreview }) {
       {preview.rules.filter((rule) => rule.unrealisable).map((rule) => <span key={rule.source}><code>{rule.source}</code> matched {rule.unrealisable} {rule.unrealisable === 1 ? "sound" : "sounds"} it cannot turn into any catalog sound; those stay. </span>)}
     </p> : null}
     {preview.rules.length > 1 ? <ul className="law-preview-rules">{preview.rules.map((rule) => <li key={rule.source}><code>{rule.source}</code> <span className="muted small">{rule.changed} {rule.changed === 1 ? "change" : "changes"}</span></li>)}</ul> : null}
+    {preview.scratch?.length ? <div className="law-scratch-results">
+      <p className="muted small">Scratch test forms</p>
+      <ul className="law-preview-rules">
+        {preview.scratch.map((item, i) => <li key={`${item.input}-${i}`}>
+          <span className="ipa">/{item.input}/</span>{" "}
+          {item.error ? <span className="muted small">{item.error}</span> : <>
+            {item.steps.map((step, j) => <span key={j} className="law-step">→ <span className="ipa">/{step}/</span> </span>)}
+            → <span className="ipa">/{item.after}/</span>
+            {item.spelled ? <> (<span className="word">{item.spelled}</span>)</> : null}
+          </>}
+        </li>)}
+      </ul>
+    </div> : null}
     {preview.words.length ? <div className="table-wrap"><table className="law-words">
       <thead><tr><th>Meaning</th><th>Before → after</th></tr></thead>
       <tbody>{shown.map((word, i) => <tr key={i}>
         <td>{word.gloss}</td>
-        <td><span className="word">{word.spelledBefore}</span> <span className="ipa">/{word.before}/</span> → <span className="word">{word.spelledAfter}</span> <span className="ipa">/{word.after}/</span></td>
+        <td>
+          <span className="word">{word.spelledBefore}</span> <span className="ipa">/{word.before}/</span>
+          {word.steps?.map((step, j) => <span key={j} className="law-step"> → <span className="ipa">/{step}/</span></span>)}
+          {" "}→ <span className="word">{word.spelledAfter}</span> <span className="ipa">/{word.after}/</span>
+        </td>
       </tr>)}</tbody>
     </table></div> : null}
     {preview.words.length > shown.length ? <button type="button" className="link" onClick={() => setAll(true)}>All {preview.words.length} words</button> : null}
@@ -80,21 +97,33 @@ function LawPreviewRead({ engine, overview, variety, law }: { engine: ReadEngine
   return <LawPreviewTable preview={outcome.value} />;
 }
 
-export function LawDecision({ open, overview, engine, languages, draft = null, onStage }: {
+export function LawDecision({ open, overview, engine, languages, initialVariety, draft = null, onStage }: {
   open: boolean; overview: Overview; engine: ReadEngine; languages: Variety[];
+  initialVariety?: number;
   draft?: LawDraft | null;
   onStage: (action: Action | null) => void;
 }) {
-  const [variety, setVariety] = useState(draft && languages.some((v) => v.id === draft.variety) ? draft.variety : languages[0]?.id ?? -1);
+  const defaultVariety = draft && languages.some((v) => v.id === draft.variety)
+    ? draft.variety
+    : initialVariety !== undefined && languages.some((v) => v.id === initialVariety)
+      ? initialVariety
+      : languages[0]?.id ?? -1;
+  const [variety, setVariety] = useState(defaultVariety);
   const [mode, setMode] = useState<"catalog" | "written">(draft ? "written" : "catalog");
   const [catalog, setCatalog] = useState<string | null>(null);
   const [title, setTitle] = useState(draft?.title ?? "");
   const [source, setSource] = useState(draft?.source ?? "");
+  const [scratchRaw, setScratchRaw] = useState("");
   const choices = useAnswer(open && mode === "catalog" && variety >= 0 ? engine.lawChoices(overview.point, variety) : null) ?? NONE;
   const report = useMemo(() => title.trim() || source.trim() ? checkLaw(title, source) : null, [title, source]);
   // The full preview applies the law to every word; wait for the typing to settle.
   const settled = useSettled(report?.law ?? null, 350);
-  const written: LawRequest | null = settled ? { authored: settled } : null;
+  const settledScratch = useSettled(scratchRaw, 300);
+  const scratchList = useMemo(() => settledScratch.split(/[\s,]+/).map((w) => w.trim()).filter(Boolean).slice(0, 12), [settledScratch]);
+  const written: LawRequest | null = useMemo(
+    () => settled ? { authored: settled, ...(scratchList.length ? { scratch: scratchList } : {}) } : null,
+    [settled, scratchList],
+  );
   const outcome = useAnswer(open && mode === "written" && variety >= 0 && written ? attempt(engine.lawPreview(overview.point, variety, written)) : null, true);
   const writtenChanges = outcome && outcome.error === null && outcome.value.words.length + outcome.value.names.length > 0;
   useEffect(() => {
@@ -117,7 +146,7 @@ export function LawDecision({ open, overview, engine, languages, draft = null, o
             onChange={() => setCatalog(choice.id)} />
           <div>
             <label htmlFor={`law-choice-${choice.id}`}><strong>{choice.label}</strong><span className="muted small">{choice.words} {choice.words === 1 ? "word" : "words"}{choice.names ? `, ${choice.names} ${choice.names === 1 ? "name" : "names"}` : ""}</span></label>
-            {catalog === choice.id ? <LawPreviewRead engine={engine} overview={overview} variety={variety} law={{ catalog: choice.id }} /> : <Specimen words={choice.specimen} changes />}
+            {catalog === choice.id ? <LawPreviewRead engine={engine} overview={overview} variety={variety} law={{ catalog: choice.id, ...(scratchList.length ? { scratch: scratchList } : {}) }} /> : <Specimen words={choice.specimen} changes />}
             {choice.recent ? <small>happened here lately</small> : null}
           </div>
         </div>)}
@@ -134,6 +163,11 @@ export function LawDecision({ open, overview, engine, languages, draft = null, o
         <small>Sounds are the catalog’s IPA. <code>C</code> and <code>V</code> are any consonant or vowel; <code>[voiceless stop]</code>, <code>[front]</code>, <code>[long]</code>, <code>[stressed]</code> name classes; <code>#</code> is the edge of the word; <code>∅</code> is no sound, so <code>h &gt; ∅</code> drops one and <code>∅ &gt; e / # _ sC</code> adds one; <code>!s</code> is anything but s; <code>_ .. [front]</code> looks to the next syllable’s vowel; <code>stress &gt; initial</code> moves the stress. Two sounds may trade places (<code>sk &gt; ks</code>) or become one (<code>ai &gt; e</code>), and one may become two (<code>e &gt; je</code>). Up to three sounds stand on each side of the blank.</small>
       </label>
       <SoundKeys sounds={inventory(overview, variety)} field={rules} value={source} onChange={setSource} notation />
+      <label>
+        Scratch test words (optional)
+        <input type="text" value={scratchRaw} spellCheck={false} autoCapitalize="off" autoCorrect="off" placeholder="pater kʷetwores" onChange={(e) => setScratchRaw(e.target.value)} />
+        <small>Space-separated catalog IPA forms to step through your rules without adding them to the lexicon.</small>
+      </label>
       {report ? <ul className="law-rules-check">{report.rules.filter((rule) => rule.status !== "empty").map((rule) => <li key={rule.line} className={rule.status === "ok" ? "ok" : "trouble"}>
         <code>{rule.source}</code>
         <span className="small">{rule.status === "ok" ? rule.reading : <>{RULE_TROUBLE[rule.status]}{rule.message ? `: ${rule.message}` : ""}</>}</span>
@@ -225,35 +259,104 @@ export function MeaningDecision({ open, overview, engine, onStage }: {
   </>;
 }
 
-export function WordDecision({ open, overview, engine, languages, onStage }: {
-  open: boolean; overview: Overview; engine: ReadEngine; languages: Variety[]; onStage: (action: Action | null) => void;
+export function WordDecision({ open, overview, engine, languages, initialVariety, onStage }: {
+  open: boolean; overview: Overview; engine: ReadEngine; languages: Variety[]; initialVariety?: number; onStage: (action: Action | null) => void;
 }) {
-  const [variety, setVariety] = useState(languages[0]?.id ?? -1);
+  const defaultVariety = initialVariety !== undefined && languages.some((v) => v.id === initialVariety)
+    ? initialVariety
+    : languages[0]?.id ?? -1;
+  const [variety, setVariety] = useState(defaultVariety);
+  const [mode, setMode] = useState<"root" | "compound" | "derived" | "loan">("root");
   const [concept, setConcept] = useState("");
   const [ipa, setIpa] = useState("");
+  const [modifier, setModifier] = useState("");
+  const [head, setHead] = useState("");
+  const [base, setBase] = useState("");
+  const [relation, setRelation] = useState<MeaningRelation>("place");
+  const donors = useMemo(
+    () => overview.varieties.filter((v) => v.id !== variety && v.born <= overview.generation),
+    [overview.varieties, overview.generation, variety],
+  );
+  const [donor, setDonor] = useState(donors[0]?.id ?? -1);
+  const [sourceConcept, setSourceConcept] = useState("");
+  useEffect(() => {
+    if (!donors.some((v) => v.id === donor)) setDonor(donors[0]?.id ?? -1);
+  }, [donors, donor]);
   const meanings = useAnswer(open ? engine.meanings(overview.generation) : null) ?? NONE;
   const chosen = meanings.find((m) => m.id === concept);
-  const check = useAnswer(open && variety >= 0 && concept && ipa.trim() ? attempt(engine.checkWord(overview.point, variety, concept, ipa.trim())) : null, true);
+  const build: WordBuild | null = useMemo(() => {
+    if (mode === "compound") return modifier && head ? { kind: "compound", modifier, head } : null;
+    if (mode === "derived") return base ? { kind: "derived", base, relation } : null;
+    if (mode === "loan") return donor >= 0 && (sourceConcept || concept) ? { kind: "loan", from: donor, sourceConcept: sourceConcept || concept } : null;
+    return null;
+  }, [mode, modifier, head, base, relation, donor, sourceConcept, concept]);
+  const payload = mode === "root" ? ipa.trim() : build ? JSON.stringify(build) : "";
+  const check = useAnswer(open && variety >= 0 && concept && payload ? attempt(engine.checkWord(overview.point, variety, concept, payload)) : null, true);
   const ok = check?.error === null && check.value.status === "ok";
-  useEffect(() => { onStage(ok ? { kind: "word", variety, concept, ipa: ipa.trim() } : null); }, [ok, variety, concept, ipa, onStage]);
+  useEffect(() => {
+    if (!ok) { onStage(null); return; }
+    if (mode === "root") onStage({ kind: "word", variety, concept, ipa: ipa.trim() });
+    else if (build) onStage({ kind: "build-word", variety, concept, build });
+  }, [ok, mode, variety, concept, ipa, build, onStage]);
   const current = check?.error === null ? check.value.current : null;
   const form = useRef<HTMLInputElement>(null);
   return <>
     <LanguagePick languages={languages} variety={variety} onChange={setVariety} />
+    <div className="segmented" role="tablist" aria-label="How the word is made">
+      <button type="button" role="tab" aria-selected={mode === "root"} onClick={() => setMode("root")}>Fresh root</button>
+      <button type="button" role="tab" aria-selected={mode === "compound"} onClick={() => setMode("compound")}>Compound</button>
+      <button type="button" role="tab" aria-selected={mode === "derived"} onClick={() => setMode("derived")}>Derive</button>
+      <button type="button" role="tab" aria-selected={mode === "loan"} disabled={!donors.length} onClick={() => setMode("loan")}>Borrow</button>
+    </div>
     <label>
       Meaning
       <input type="text" list="word-meanings" value={concept} spellCheck={false} placeholder="water" onChange={(e) => setConcept(e.target.value.trim())} />
       <datalist id="word-meanings">{meanings.filter((m) => !m.pronoun).map((m) => <option key={m.id} value={m.id}>{m.gloss}</option>)}</datalist>
       <small>{chosen ? current ? <>They say <span className="word">{current.spelled}</span> <span className="ipa">/{current.form}/</span> for “{chosen.gloss}” now; yours takes its place and the old word may linger beside it.</> : <>“{chosen.gloss}”: they have no word for it yet.</> : "A meaning’s short name from the catalog or one you added."}</small>
     </label>
-    <label>
-      Their word
-      <input ref={form} type="text" value={ipa} spellCheck={false} autoCapitalize="off" autoCorrect="off" placeholder="kaːr" onChange={(e) => setIpa(e.target.value)} />
-      <small>In the catalog’s IPA, using sounds this language has. Sound change wears it like any word from here on.</small>
-    </label>
-    <SoundKeys sounds={inventory(overview, variety)} field={form} value={ipa} onChange={setIpa} />
+    {mode === "root" ? <>
+      <label>
+        Their word
+        <input ref={form} type="text" value={ipa} spellCheck={false} autoCapitalize="off" autoCorrect="off" placeholder="kaːr" onChange={(e) => setIpa(e.target.value)} />
+        <small>In the catalog’s IPA, using sounds this language has. Sound change wears it like any word from here on.</small>
+      </label>
+      <SoundKeys sounds={inventory(overview, variety)} field={form} value={ipa} onChange={setIpa} />
+    </> : mode === "compound" ? <div className="form-row">
+      <label>
+        Modifier meaning
+        <input type="text" list="word-meanings" value={modifier} spellCheck={false} placeholder="big" onChange={(e) => setModifier(e.target.value.trim())} />
+      </label>
+      <label>
+        Head meaning
+        <input type="text" list="word-meanings" value={head} spellCheck={false} placeholder="stone" onChange={(e) => setHead(e.target.value.trim())} />
+        <small>Joined in this language’s own compound order and sandhi.</small>
+      </label>
+    </div> : mode === "derived" ? <div className="form-row">
+      <label>
+        Base meaning
+        <input type="text" list="word-meanings" value={base} spellCheck={false} placeholder="fire" onChange={(e) => setBase(e.target.value.trim())} />
+      </label>
+      <label>
+        As its
+        <select value={relation} onChange={(e) => setRelation(e.target.value as MeaningRelation)}>
+          {(Object.keys(MEANING_RELATION) as MeaningRelation[]).map((r) => <option key={r} value={r}>{MEANING_RELATION[r]}</option>)}
+        </select>
+      </label>
+    </div> : <div className="form-row">
+      <label>
+        Borrow from
+        <select value={donor} onChange={(e) => setDonor(Number(e.target.value))}>
+          {donors.map((v) => <option key={v.id} value={v.id}>{v.name}{v.spoken ? "" : " (silent or classical)"}</option>)}
+        </select>
+      </label>
+      <label>
+        Donor meaning
+        <input type="text" list="word-meanings" value={sourceConcept} spellCheck={false} placeholder={concept || "same meaning"} onChange={(e) => setSourceConcept(e.target.value.trim())} />
+        <small>Leave blank to borrow their word for the same meaning, adapted through this language’s ear.</small>
+      </label>
+    </div>}
     {check ? <p className={ok ? "muted small" : "notice"} role="status">
-      {check.error !== null ? check.error : ok ? <>Spelled <span className="word">{check.value.spelled}</span> in their hand.</>
+      {check.error !== null ? check.error : ok ? <>Spelled <span className="word">{check.value.spelled}</span>{check.value.ipa ? <> <span className="ipa">/{check.value.ipa}/</span></> : null} in their hand.</>
         : <>{WORD_TROUBLE[check.value.status]}{check.value.detail ? ` (${check.value.detail})` : ""}{check.value.suggestions.length ? <>; try {check.value.suggestions.map((s, i) => <span key={s}>{i ? ", " : ""}<code>{s}</code></span>)}</> : null}.</>}
     </p> : null}
   </>;
@@ -267,4 +370,5 @@ const WORD_TROUBLE = {
   "outside-inventory": "The form uses a sound this language does not have",
   pronoun: "Pronouns are not given this way",
   dead: "No one speaks this language now",
+  "build-error": "Cannot build that word",
 } as const;
