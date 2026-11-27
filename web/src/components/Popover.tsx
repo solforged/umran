@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 export type PopoverSide = "bottom" | "top";
@@ -13,7 +13,12 @@ export interface TriggerProps<T extends HTMLElement = HTMLButtonElement> {
   "aria-controls": string;
 }
 
-let activeClose: (() => void) | null = null;
+interface OpenEntry {
+  panel: RefObject<HTMLDivElement | null>;
+  close: () => void;
+}
+
+const openStack: OpenEntry[] = [];
 
 function focusables(panel: HTMLElement): HTMLElement[] {
   return Array.from(panel.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex]"))
@@ -27,6 +32,7 @@ export function Popover<T extends HTMLElement = HTMLButtonElement>({
   role = "menu",
   side = "bottom",
   align = "start",
+  className,
   trigger,
   children,
   onOpenChange,
@@ -35,6 +41,7 @@ export function Popover<T extends HTMLElement = HTMLButtonElement>({
   role?: "menu" | "dialog";
   side?: PopoverSide;
   align?: PopoverAlign;
+  className?: string;
   trigger: (props: TriggerProps<T>, open: boolean) => ReactNode;
   children: (close: () => void) => ReactNode;
   onOpenChange?: (open: boolean) => void;
@@ -45,7 +52,13 @@ export function Popover<T extends HTMLElement = HTMLButtonElement>({
   const openRef = useRef(false);
   const onOpenChangeRef = useRef(onOpenChange);
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<{ top: number; left: number; side: PopoverSide; maxHeight: number | undefined }>({ top: 0, left: 0, side, maxHeight: undefined });
+  const [position, setPosition] = useState<{ top: number; left: number; side: PopoverSide; maxHeight: number | undefined; anchorWidth: number }>({
+    top: 0,
+    left: 0,
+    side,
+    maxHeight: undefined,
+    anchorWidth: 0,
+  });
 
   useLayoutEffect(() => {
     onOpenChangeRef.current = onOpenChange;
@@ -53,8 +66,12 @@ export function Popover<T extends HTMLElement = HTMLButtonElement>({
 
   const close = useCallback((): void => {
     if (!openRef.current) return;
+    const idx = openStack.findIndex((entry) => entry.close === close);
+    if (idx >= 0) {
+      while (openStack.length > idx + 1) openStack.pop()!.close();
+      openStack.splice(idx, 1);
+    }
     openRef.current = false;
-    if (activeClose === close) activeClose = null;
     if (panelRef.current?.contains(document.activeElement)) {
       triggerRef.current?.focus({ preventScroll: true });
     }
@@ -67,15 +84,19 @@ export function Popover<T extends HTMLElement = HTMLButtonElement>({
       close();
       return;
     }
-    activeClose?.();
-    activeClose = close;
+    const triggerEl = triggerRef.current;
+    while (openStack.length > 0 && (!triggerEl || !openStack.at(-1)!.panel.current?.contains(triggerEl))) {
+      openStack.at(-1)!.close();
+    }
+    openStack.push({ panel: panelRef, close });
     openRef.current = true;
     setOpen(true);
     onOpenChangeRef.current?.(true);
   }, [close]);
 
   useLayoutEffect(() => () => {
-    if (activeClose === close) activeClose = null;
+    const idx = openStack.findIndex((entry) => entry.close === close);
+    if (idx >= 0) openStack.splice(idx, 1);
     openRef.current = false;
   }, [close]);
 
@@ -86,6 +107,9 @@ export function Popover<T extends HTMLElement = HTMLButtonElement>({
       const panel = panelRef.current;
       if (!button || !panel) return;
       const anchor = button.getBoundingClientRect();
+      const dialog = button.closest("dialog");
+      const transformed = dialog ? getComputedStyle(dialog).transform !== "none" : false;
+      const origin = dialog && transformed ? dialog.getBoundingClientRect() : { top: 0, left: 0 };
       // Measure the panel at its natural height, not a height clamped before.
       panel.style.maxHeight = "";
       const { width, height } = panel.getBoundingClientRect();
@@ -97,11 +121,12 @@ export function Popover<T extends HTMLElement = HTMLButtonElement>({
       // whichever has more room, with the panel shortened to that room.
       const actualSide = room[side] >= height ? side : room[other] >= height ? other : room[side] >= room[other] ? side : other;
       const maxHeight = Math.min(height, Math.max(room[actualSide], 80));
-      const top = actualSide === "bottom" ? anchor.bottom + 4 : Math.max(8, anchor.top - maxHeight - 4);
+      const top = (actualSide === "bottom" ? anchor.bottom + 4 : Math.max(8, anchor.top - maxHeight - 4)) - origin.top;
       const alignedLeft = align === "start" ? anchor.left : anchor.right - width;
-      const left = Math.max(8, Math.min(alignedLeft, window.innerWidth - width - 8));
-      setPosition((current) => current.top === top && current.left === left && current.side === actualSide && current.maxHeight === maxHeight
-        ? current : { top, left, side: actualSide, maxHeight });
+      const left = Math.max(8, Math.min(alignedLeft, window.innerWidth - width - 8)) - origin.left;
+      const anchorWidth = Math.round(anchor.width);
+      setPosition((current) => current.top === top && current.left === left && current.side === actualSide && current.maxHeight === maxHeight && current.anchorWidth === anchorWidth
+        ? current : { top, left, side: actualSide, maxHeight, anchorWidth });
     };
     measure();
     window.addEventListener("resize", measure);
@@ -115,16 +140,24 @@ export function Popover<T extends HTMLElement = HTMLButtonElement>({
   useLayoutEffect(() => {
     if (!open) return;
     const panel = panelRef.current;
-    if (panel) focusables(panel)[0]?.focus({ preventScroll: true });
+    if (panel) {
+      const checked = panel.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)');
+      const first = checked ?? focusables(panel)[0];
+      first?.focus({ preventScroll: true });
+      checked?.scrollIntoView({ block: "nearest" });
+    }
 
     const outsidePointerDown = (event: PointerEvent) => {
       const target = event.target;
-      if (target instanceof Node && !panelRef.current?.contains(target) && !triggerRef.current?.contains(target)) {
+      if (!(target instanceof Node)) return;
+      const idx = openStack.findIndex((entry) => entry.close === close);
+      const inChild = idx >= 0 && openStack.slice(idx + 1).some((child) => child.panel.current?.contains(target));
+      if (!inChild && !panelRef.current?.contains(target) && !triggerRef.current?.contains(target)) {
         close();
       }
     };
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || openStack.at(-1)?.close !== close) return;
       event.preventDefault();
       event.stopPropagation();
       close();
@@ -138,6 +171,9 @@ export function Popover<T extends HTMLElement = HTMLButtonElement>({
     };
   }, [open, close]);
 
+  const depth = Math.max(0, openStack.findIndex((entry) => entry.close === close));
+  const host = typeof document !== "undefined" ? (triggerRef.current?.closest("dialog") ?? document.body) : null;
+
   return (
     <>
       {trigger({
@@ -147,16 +183,22 @@ export function Popover<T extends HTMLElement = HTMLButtonElement>({
         "aria-haspopup": role,
         "aria-controls": id,
       }, open)}
-      {open && createPortal(
+      {open && host && createPortal(
         <div
           ref={panelRef}
-          className="popover-panel"
+          className={className ? `popover-panel ${className}` : "popover-panel"}
           role={role}
           aria-label={label}
           id={id}
           data-side={position.side}
           data-align={align}
-          style={{ top: position.top, left: position.left, maxHeight: position.maxHeight }}
+          style={{
+            top: position.top,
+            left: position.left,
+            maxHeight: position.maxHeight,
+            zIndex: 40 + depth,
+            ["--popover-anchor-width" as string]: `${position.anchorWidth}px`,
+          } as CSSProperties}
           onKeyDown={(event) => {
             if (role !== "menu" || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
             const items = focusables(event.currentTarget);
@@ -167,11 +209,12 @@ export function Popover<T extends HTMLElement = HTMLButtonElement>({
               : event.key === "ArrowDown" ? (current + 1) % items.length
                 : (current - 1 + items.length) % items.length;
             items[next]?.focus({ preventScroll: true });
+            items[next]?.scrollIntoView({ block: "nearest" });
           }}
         >
           {children(close)}
         </div>,
-        document.body,
+        host,
       )}
     </>
   );

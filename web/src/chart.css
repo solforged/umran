@@ -52,6 +52,19 @@
   border-color: var(--accent);
 }
 
+:root button.select-button {
+  background-color: var(--paper-raised);
+  border-radius: 0;
+  border-color: var(--line);
+  border-bottom-color: var(--ink-soft);
+  font-variant: normal;
+  letter-spacing: normal;
+}
+
+:root button.select-button:is(:hover:not(:disabled), [aria-expanded="true"]) {
+  border-color: var(--accent);
+}
+
 :root th {
   font-style: italic;
   text-transform: none;
@@ -738,7 +751,7 @@
 .viewpoint-menu { width: min(18rem, calc(100vw - 2rem)); padding: .75rem; }
 .viewpoint-menu label { display: flex; align-items: center; gap: .5rem; margin-bottom: .6rem; font-size: .9rem; }
 .viewpoint-menu label:first-child { display: grid; gap: .35rem; }
-.viewpoint-menu select { width: 100%; min-width: 0; }
+.viewpoint-menu :is(select, .select-button) { width: 100%; min-width: 0; }
 .viewpoint-menu input { accent-color: var(--accent); }
 .viewpoint-menu p { margin: .6rem 0 0; line-height: 1.35; }
 

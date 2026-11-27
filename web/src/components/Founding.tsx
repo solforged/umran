@@ -13,7 +13,7 @@ import { useMapProjection } from "./MapProjectionSwitch";
 import { MapInspector, type MapInspection } from "./MapInspector";
 import { Modal, plainTitle } from "./Modal";
 import { decodeNaming, encodeNaming, namingChoices } from "./NamingSelect";
-import { Phrase } from "./Phrase";
+import { Phrase, Select } from "./Phrase";
 import { Sample } from "./Sample";
 import { SoundKeys } from "./SoundKeys";
 import { MeaningPick } from "./MeaningPick";
@@ -336,20 +336,20 @@ function MeaningsBox({ meanings, fields, onChange }: { meanings: Meaning[]; fiel
       <div className="founding-meaning-form">
         <input type="text" aria-label="Meaning" value={gloss} maxLength={40} placeholder="hearth" onChange={(event) => setGloss(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); add(); } }} />
-        <select aria-label="Kind" value={shape} onChange={(event) => setShape(event.target.value as MeaningShape)}>
-          {MEANING_SHAPES.map((kind) => <option key={kind} value={kind}>{MEANING_CLASS[kind]}</option>)}
-        </select>
-        <select aria-label="Field" value={field} onChange={(event) => setField(event.target.value as MeaningField)}>
-          {fields.map((set) => <option key={set.id} value={set.id}>{set.label}</option>)}
-        </select>
-        <select aria-label="How bound to a way of life" value={tier} onChange={(event) => setTier(event.target.value as MeaningTier)}>
-          {(["basic", "everyday", "specialized"] as const).map((t) => <option key={t} value={t}>{MEANING_TIER[t].name}</option>)}
-        </select>
+        <Select label="Kind" ariaLabel="Kind" value={shape}
+          options={MEANING_SHAPES.map((kind) => ({ value: kind, label: MEANING_CLASS[kind] }))}
+          onChange={setShape} />
+        <Select label="Field" ariaLabel="Field" value={field}
+          options={fields.map((set) => ({ value: set.id as MeaningField, label: set.label }))}
+          onChange={setField} />
+        <Select label="How bound to a way of life" ariaLabel="How bound to a way of life" value={tier}
+          options={(["basic", "everyday", "specialized"] as const).map((t) => ({ value: t, label: MEANING_TIER[t].name, detail: MEANING_TIER[t].drives }))}
+          onChange={setTier} />
         <input type="text" aria-label="Built from" list="founding-meaning-bases" value={base} spellCheck={false} placeholder="built from: none" onChange={(event) => setBase(event.target.value.trim())} />
         <datalist id="founding-meaning-bases">{bases.map((concept) => <option key={concept.id} value={concept.id}>{concept.gloss}</option>)}</datalist>
-        {baseMeaning ? <select aria-label="As its" value={relation} onChange={(event) => setRelation(event.target.value as MeaningRelation)}>
-          {(Object.keys(MEANING_RELATION) as MeaningRelation[]).map((r) => <option key={r} value={r}>{MEANING_RELATION[r]}</option>)}
-        </select> : null}
+        {baseMeaning ? <Select label="As its" ariaLabel="As its" value={relation}
+          options={(Object.keys(MEANING_RELATION) as MeaningRelation[]).map((r) => ({ value: r, label: MEANING_RELATION[r] }))}
+          onChange={setRelation} /> : null}
         <button type="button" disabled={!id || taken || (!!base && !baseMeaning)} onClick={add}><Plus size={14} aria-hidden="true" /> Add</button>
       </div>
       {base && !baseMeaning ? <p className="notice">No meaning “{base}” to build from. Choose one from the list or leave it empty.</p>
@@ -1060,9 +1060,13 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
             <span><b>Neighbours</b> Peoples in neighbouring lands, each with a language of its own.</span>
           </label>
         </fieldset>
-        {settling !== "one" ? <p className="founding-count"><label>How many <select aria-label="Number of founding peoples" value={count} onChange={(event) => setGroupCount(Number(event.target.value))}>
-          {Array.from({ length: Math.max(0, Math.min(6, available) - 1) }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{countWord(n)}</option>)}
-        </select></label>
+        {settling !== "one" ? <p className="founding-count"><label>How many <Select
+          label="Number of founding peoples"
+          ariaLabel="Number of founding peoples"
+          value={count}
+          options={Array.from({ length: Math.max(0, Math.min(6, available) - 1) }, (_, i) => ({ value: i + 2, label: countWord(i + 2) }))}
+          onChange={setGroupCount}
+        /></label>
           <span className={group.error || group.sites.length < count ? "notice" : "muted"}>
             {group.error || (group.sites.length < count ? `Only ${group.sites.length} free homelands are within reach. Choose fewer, or another land.` : `${countWord(count).replace(/^./, (c) => c.toUpperCase())} homelands within reach over land, with room between them.`)}
           </span></p> : null}

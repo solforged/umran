@@ -5,6 +5,7 @@ import { YEARS } from "../model";
 import { attempt, checkLaw } from "../engine";
 import { capitalized, MEANING_CLASS, MEANING_RELATION, MEANING_TIER, NAME_KIND, RULE_TROUBLE, STRESS_RULE } from "../lore";
 import { Specimen } from "./Specimen";
+import { Select } from "./Phrase";
 import { SoundKeys } from "./SoundKeys";
 import { useAnswer } from "./Pending";
 
@@ -36,9 +37,7 @@ function useSettled<T>(value: T, ms: number): T {
 function LanguagePick({ languages, variety, onChange }: { languages: Variety[]; variety: number; onChange: (id: number) => void }) {
   return <label>
     Language
-    <select value={variety} onChange={(e) => onChange(Number(e.target.value))}>
-      {languages.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-    </select>
+    <Select label="Language" value={variety} options={languages.map((v) => ({ value: v.id, label: v.name }))} onChange={onChange} />
   </label>;
 }
 
@@ -220,21 +219,21 @@ export function MeaningDecision({ open, overview, engine, onStage }: {
     <div className="form-row">
       <label>
         Kind
-        <select value={shape} onChange={(e) => setShape(e.target.value as typeof shape)}>
-          {(["count", "mass", "event", "property"] as const).map((kind) => <option key={kind} value={kind}>{MEANING_CLASS[kind]}</option>)}
-        </select>
+        <Select label="Kind" value={shape}
+          options={(["count", "mass", "event", "property"] as const).map((kind) => ({ value: kind, label: MEANING_CLASS[kind] }))}
+          onChange={setShape} />
       </label>
       <label>
         Field
-        <select value={field} onChange={(e) => setField(e.target.value as MeaningField)}>
-          {sets.filter((set) => !NOT_FIELDS.includes(set.id)).map((set) => <option key={set.id} value={set.id}>{set.label}</option>)}
-        </select>
+        <Select label="Field" value={field}
+          options={sets.filter((set) => !NOT_FIELDS.includes(set.id)).map((set) => ({ value: set.id as MeaningField, label: set.label }))}
+          onChange={setField} />
       </label>
       <label>
         How bound to a way of life
-        <select value={tier} onChange={(e) => setTier(e.target.value as MeaningTier)}>
-          {(["basic", "everyday", "specialized"] as const).map((t) => <option key={t} value={t}>{MEANING_TIER[t].name}</option>)}
-        </select>
+        <Select label="How bound to a way of life" value={tier}
+          options={(["basic", "everyday", "specialized"] as const).map((t) => ({ value: t, label: MEANING_TIER[t].name, detail: MEANING_TIER[t].drives }))}
+          onChange={setTier} />
         <small>{MEANING_TIER[tier].drives}</small>
       </label>
     </div>
@@ -247,9 +246,9 @@ export function MeaningDecision({ open, overview, engine, onStage }: {
       </label>
       {base ? <label>
         As its
-        <select value={relation} onChange={(e) => setRelation(e.target.value as MeaningRelation)}>
-          {(Object.keys(MEANING_RELATION) as MeaningRelation[]).map((r) => <option key={r} value={r}>{MEANING_RELATION[r]}</option>)}
-        </select>
+        <Select label="As its" value={relation}
+          options={(Object.keys(MEANING_RELATION) as MeaningRelation[]).map((r) => ({ value: r, label: MEANING_RELATION[r] }))}
+          onChange={setRelation} />
       </label> : null}
     </div>
     {check ? <p className={ok ? "muted small" : "notice"} role="status">
@@ -338,16 +337,16 @@ export function WordDecision({ open, overview, engine, languages, initialVariety
       </label>
       <label>
         As its
-        <select value={relation} onChange={(e) => setRelation(e.target.value as MeaningRelation)}>
-          {(Object.keys(MEANING_RELATION) as MeaningRelation[]).map((r) => <option key={r} value={r}>{MEANING_RELATION[r]}</option>)}
-        </select>
+        <Select label="As its" value={relation}
+          options={(Object.keys(MEANING_RELATION) as MeaningRelation[]).map((r) => ({ value: r, label: MEANING_RELATION[r] }))}
+          onChange={setRelation} />
       </label>
     </div> : <div className="form-row">
       <label>
         Borrow from
-        <select value={donor} onChange={(e) => setDonor(Number(e.target.value))}>
-          {donors.map((v) => <option key={v.id} value={v.id}>{v.name}{v.spoken ? "" : " (silent or classical)"}</option>)}
-        </select>
+        <Select label="Borrow from" value={donor}
+          options={donors.map((v) => ({ value: v.id, label: v.name, detail: v.spoken ? undefined : "silent or classical" }))}
+          onChange={setDonor} />
       </label>
       <label>
         Donor meaning

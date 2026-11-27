@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { frequencyDesign, presetDesign, preview } from "../engine";
 import type { Catalog, LanguageDesign, LongVowelStyle, Naming, SoundInfo, StressRule } from "../model";
 import { NamingSelect } from "./NamingSelect";
+import { Select } from "./Phrase";
 import { PEOPLE_NAME, STRESS_RULE } from "../lore";
 import { Explained } from "./Explained";
 
@@ -135,23 +136,18 @@ export function Designer({
         <section className="designer-row">
           <label>
             Start from
-            <select
-              defaultValue=""
-              onChange={(e) => {
-                const preset = e.target.value;
-                if (preset) { setDesign((current) => ({ ...presetDesign(preset, seed), ...(current.grammar ? { grammar: current.grammar } : {}) })); setClusters(""); }
-                e.target.value = "";
+            <Select
+              label="Start from"
+              value=""
+              summary="Choose a starting point…"
+              options={catalog.presets.map((p) => ({ value: p.id, label: p.name, detail: p.description }))}
+              onChange={(preset) => {
+                if (preset) {
+                  setDesign((current) => ({ ...presetDesign(preset, seed), ...(current.grammar ? { grammar: current.grammar } : {}) }));
+                  setClusters("");
+                }
               }}
-            >
-              <option value="" disabled>
-                Choose a starting point…
-              </option>
-              {catalog.presets.map((p) => (
-                <option key={p.id} value={p.id} title={p.description}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
+            />
           </label>
           <label>
             Consonants for a redraw <output>{consonants}</output>
@@ -237,10 +233,15 @@ export function Designer({
           <p className="muted small">As in mama; not a long consonant such as tt.</p>
           <label>
             <Explained term="stress">Stress</Explained> falls
-            <select value={design.stress ?? ""} onChange={(e) => set({ stress: e.target.value === "" ? null : e.target.value as StressRule })}>
-              <option value="">as their speech falls out</option>
-              {(Object.keys(STRESS_RULE) as StressRule[]).map((rule) => <option key={rule} value={rule}>{STRESS_RULE[rule]}</option>)}
-            </select>
+            <Select<StressRule | "">
+              label="Stress falls"
+              value={design.stress ?? ""}
+              options={[
+                { value: "", label: "as their speech falls out" },
+                ...(Object.keys(STRESS_RULE) as StressRule[]).map((rule) => ({ value: rule, label: STRESS_RULE[rule] })),
+              ]}
+              onChange={(val) => set({ stress: val === "" ? null : val })}
+            />
           </label>
           <label className="check">
             <input type="checkbox" checked={design.innerClusters} onChange={(e) => set({ innerClusters: e.target.checked })} />
@@ -284,15 +285,17 @@ export function Designer({
           <summary>Spelling</summary>
           <label>
             Long vowels written
-            <select
+            <Select<LongVowelStyle>
+              label="Long vowels written"
               value={design.spelling.long_vowels}
-              onChange={(e) => set({ spelling: { ...design.spelling, long_vowels: e.target.value as LongVowelStyle } })}
-            >
-              <option value="Macron">ā (macron)</option>
-              <option value="Acute">á (acute)</option>
-              <option value="Double">aa (doubled)</option>
-              <option value="Unmarked">a (unmarked)</option>
-            </select>
+              options={[
+                { value: "Macron", label: "ā (macron)" },
+                { value: "Acute", label: "á (acute)" },
+                { value: "Double", label: "aa (doubled)" },
+                { value: "Unmarked", label: "a (unmarked)" },
+              ]}
+              onChange={(style) => set({ spelling: { ...design.spelling, long_vowels: style } })}
+            />
           </label>
           <div className="letters">
             {design.sounds.map((s) => {

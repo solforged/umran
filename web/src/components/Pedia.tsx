@@ -17,6 +17,7 @@ import {
   ScrollText,
   Search,
   Square,
+  ChevronDown,
   ChevronRight,
   Users,
   WholeWord,
@@ -46,6 +47,7 @@ import { WordGloss } from "./WordGloss";
 import { Renderings } from "./Renderings";
 import { closeClosingDialogs, emphasizeInk, reducedMotion, useLiftedValue } from "../motion";
 import { Popover } from "./Popover";
+import { Select } from "./Phrase";
 import { CHAPTER, ChapterSummary, LawEvidence, LoanCauseText, WordOrigin, type ChapterContext } from "./LanguageChapter";
 import { Margin } from "./Margin";
 import { Pending, useAnswer } from "./Pending";
@@ -1370,10 +1372,14 @@ function WordsCompared({ spoken, context, onOpenDesk }: { spoken: Variety[]; con
         <ComparedMeanings reading={sets} meanings={meanings} onChange={setMeanings} id={`${id}-meanings`} />
       </Pending>
       <label htmlFor={`${id}-reference`}>Compare each row with
-        <select id={`${id}-reference`} value={reference?.id ?? ""} disabled={!living.length} onChange={(event) => setChosenReference(Number(event.currentTarget.value))}>
-          {!living.length ? <option value="">Choose a living language below</option> : null}
-          {living.map((variety) => <option key={variety.id} value={variety.id}>{variety.name}</option>)}
-        </select>
+        <Select<number | "">
+          id={`${id}-reference`}
+          label="Compare each row with"
+          value={reference?.id ?? ""}
+          disabled={!living.length}
+          options={living.length ? living.map((variety) => ({ value: variety.id, label: variety.name })) : [{ value: "", label: "Choose a living language below" }]}
+          onChange={(val) => { if (typeof val === "number") setChosenReference(val); }}
+        />
       </label>
     </div>
     {meanings === "own" ? <div className="compared-own">
@@ -1401,10 +1407,9 @@ function WordsCompared({ spoken, context, onOpenDesk }: { spoken: Variety[]; con
 
 function ComparedMeanings({ reading, meanings, onChange, id }: { reading: Read<MeaningSet[]>; meanings: string; onChange: (meanings: string) => void; id: string }) {
   const sets = use(reading);
-  return <label htmlFor={id}>Meanings<select id={id} value={meanings} onChange={(event) => onChange(event.currentTarget.value)}>
-    {sets.map((set) => <option key={set.id} value={set.id}>{set.label}</option>)}
-    <option value="own">A list of your own…</option>
-  </select></label>;
+  return <label htmlFor={id}>Meanings<Select id={id} label="Meanings" value={meanings}
+    options={[...sets.map((set) => ({ value: set.id, label: set.label })), { value: "own", label: "A list of your own…" }]}
+    onChange={onChange} /></label>;
 }
 
 function WordsComparedTable({ reading, reference, meanings, context, onOpenDesk }: { reading: Read<WordTable>; reference: Variety; meanings: string; context: Context; onOpenDesk: (first: number, second: number, meanings: string) => void }) {
@@ -1755,7 +1760,9 @@ function TemperLeaf({ c, told, context }: { c: Community; told: Annal[]; context
 }
 
 function Decisions({ community, choices, context, disabled = false, label = "Decide for this people" }: { community: number; choices: [InterventionKind, string][]; context: Context; disabled?: boolean; label?: string }) {
-  return <Popover label={label} trigger={(props) => <button type="button" className="decide" disabled={context.running != null || disabled} {...props}>Decide…</button>}>
+  return <Popover label={label} trigger={(props) => <button type="button" className="decide" disabled={context.running != null || disabled} {...props}>
+    <span>Decide…</span><ChevronDown size={13} aria-hidden="true" />
+  </button>}>
     {(close) => <>{choices.map(([kind, label]) => <button type="button" key={kind} onClick={() => { close(); context.onDialog(kind, community); }}>{label}</button>)}</>}
   </Popover>;
 }

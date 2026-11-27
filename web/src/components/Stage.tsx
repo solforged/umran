@@ -21,6 +21,7 @@ import { EntryAnnotations, Pedia, type DeskMapPreview, type Focus } from "./Pedi
 import { emphasizeInk, useLiftedValue } from "../motion";
 import { LightChoice } from "./LightSwitch";
 import { Popover } from "./Popover";
+import { Select } from "./Phrase";
 import { Timeline, marksFromAnnals } from "./Timeline";
 import { Sheet, type SheetDetent } from "./Sheet";
 import type { ChartReadingPlace } from "../shelf";
@@ -836,10 +837,18 @@ export function Stage({
             </button>}>
             {() => <div className="viewpoint-menu">
               <label>Viewpoint
-                <select value={viewpoint ?? ""} onChange={(event) => setViewpoint(event.target.value === "" ? null : Number(event.target.value))}>
-                  <option value="">The author's names</option>
-                  {overview.communities.map((people) => <option key={people.id} value={people.id}>As the {people.name} knew it{people.ended === null ? "" : " · ended"}</option>)}
-                </select>
+                <Select<number | "">
+                  label="Viewpoint"
+                  value={viewpoint ?? ""}
+                  options={[
+                    { value: "", label: "The author's names" },
+                    ...overview.communities.map((people) => ({
+                      value: people.id,
+                      label: `As the ${people.name} knew it${people.ended === null ? "" : " · ended"}`,
+                    })),
+                  ]}
+                  onChange={(val) => setViewpoint(val === "" ? null : val)}
+                />
               </label>
               <label><input type="checkbox" checked={theirNames} disabled={!viewpointPeople} onChange={(event) => setTheirNames(event.target.checked)} /> Their names</label>
               <label><input type="checkbox" checked={onlyKnown} disabled={!viewpointPeople} onChange={(event) => setOnlyKnown(event.target.checked)} /> Only lands they knew</label>
@@ -912,40 +921,48 @@ export function Stage({
             {() => <div className="layers-menu">
           <label>
             Colour lands by
-            <select value={tint.kind}
-              onChange={(e) => {
-                setLandLayer(e.target.value as typeof landLayer);
+            <Select
+              label="Colour lands by"
+              value={tint.kind}
+              options={[
+                { value: "peoples", label: "Language families" },
+                { value: "faiths", label: "Faiths" },
+                { value: "crafts", label: "Crafts" },
+                { value: "temper", label: "Temper" },
+                { value: "weather", label: "Weather" },
+                ...(tint.kind === "words" ? [{ value: "words", label: "Word roots", disabled: true }] : []),
+                ...(tint.kind === "change" ? [{ value: "change", label: "Sound change", disabled: true }] : []),
+              ]}
+              onChange={(val) => {
+                setLandLayer(val as typeof landLayer);
                 if (focus.kind === "religion" || focus.kind === "craft" || focus.kind === "word" || law) go({ kind: "world" });
-              }}>
-              <option value="peoples">Language families</option>
-              <option value="faiths">Faiths</option>
-              <option value="crafts">Crafts</option>
-              <option value="temper">Temper</option>
-              <option value="weather">Weather</option>
-              {tint.kind === "words" ? <option value="words" disabled>Word roots</option> : null}
-              {tint.kind === "change" ? <option value="change" disabled>Sound change</option> : null}
-            </select>
+              }}
+            />
           </label>
           {tint.kind === "crafts" ? (
             <label>
               Craft
-              <select value={tint.craft} onChange={(e) => {
-                setCraft(e.target.value as Craft);
-                setLandLayer("crafts");
-                if (focus.kind === "craft") go({ kind: "craft", id: e.target.value as Craft });
-              }}>
-                {catalog.crafts.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <Select
+                label="Craft"
+                value={tint.craft}
+                options={catalog.crafts.map((c) => ({ value: c.id as Craft, label: c.name }))}
+                onChange={(nextCraft) => {
+                  setCraft(nextCraft);
+                  setLandLayer("crafts");
+                  if (focus.kind === "craft") go({ kind: "craft", id: nextCraft });
+                }}
+              />
             </label>
           ) : null}
           {tint.kind === "temper" ? (
             <label>
               Leaning
-              <select value={tint.axis} onChange={(e) => setAxis(e.target.value as EthosAxis)}>
-                {ETHOS_AXES.map((a) => (
-                  <option key={a} value={a}>{ETHOS_POLES[a][0]} or {ETHOS_POLES[a][1]}</option>
-                ))}
-              </select>
+              <Select
+                label="Leaning"
+                value={tint.axis}
+                options={ETHOS_AXES.map((a) => ({ value: a, label: `${ETHOS_POLES[a][0]} or ${ETHOS_POLES[a][1]}` }))}
+                onChange={setAxis}
+              />
             </label>
           ) : null}
           {tint.kind === "faiths" ? (

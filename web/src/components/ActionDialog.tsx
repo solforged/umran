@@ -31,6 +31,7 @@ import {
   temperament,
 } from "../lore";
 import { Modal } from "./Modal";
+import { Select } from "./Phrase";
 import { useAnswer } from "./Pending";
 
 /// "found" opens the language designer; the rest are here.
@@ -79,11 +80,34 @@ const TITLES: Record<Exclude<DialogKind, "found">, string> = {
   word: "Coin, build, or borrow a word",
 };
 
-function ContactRecipient({ id, name, read }: { id: number; name: string; read: Read<ContactReach> | null }) {
+function ContactRecipient({
+  id,
+  name,
+  selected,
+  read,
+  onPick,
+}: {
+  id: number;
+  name: string;
+  selected: boolean;
+  read: Read<ContactReach> | null;
+  onPick: () => void;
+}) {
   const reach = useAnswer(read);
-  return <option value={id}>
-    {name}{reach ? reach.ok ? "" : ` — Out of reach: ${reach.reason}` : " — Checking reach…"}
-  </option>;
+  return (
+    <button
+      type="button"
+      className="select-option"
+      role="menuitemradio"
+      aria-checked={selected}
+      onClick={onPick}
+    >
+      <span className="select-option-body">
+        <span>{name}</span>
+        {!reach ? <small>Checking reach…</small> : reach.ok ? null : <small>Out of reach: {reach.reason}</small>}
+      </span>
+    </button>
+  );
 }
 
 function ContactChoice({ choice, read, selected, onSelect }: {
@@ -302,15 +326,12 @@ export function ActionDialog({
   const pick = (label: string, value: number, set: (n: number) => void, exclude?: number, list = communities) => (
     <label>
       {label}
-      <select value={value} onChange={(e) => set(Number(e.target.value))}>
-        {list
-          .filter((c) => c.id !== exclude)
-          .map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-      </select>
+      <Select
+        label={label}
+        value={value}
+        options={list.filter((c) => c.id !== exclude).map((c) => ({ value: c.id, label: c.name }))}
+        onChange={set}
+      />
     </label>
   );
 
@@ -341,11 +362,12 @@ export function ActionDialog({
           <>
             <label>
               Written language
-              <select value={activeRespell} onChange={(e) => setRespellVariety(Number(e.target.value))}>
-                {writtenLanguages.map((v) => (
-                  <option key={v.id} value={v.id}>{v.name}</option>
-                ))}
-              </select>
+              <Select
+                label="Written language"
+                value={activeRespell}
+                options={writtenLanguages.map((v) => ({ value: v.id, label: v.name }))}
+                onChange={setRespellVariety}
+              />
             </label>
             <p className="muted">
               Scribes reform the orthography so every word and name is spelled again as it is spoken now.
@@ -375,15 +397,19 @@ export function ActionDialog({
             {pick("People", community, setCommunity)}
             <label>
               They grow more
-              <select value={`${axis} ${toward}`} onChange={(e) => {
-                const [a, t] = e.target.value.split(" ");
-                setAxis(a as EthosAxis);
-                setToward(Number(t) as 1 | -1);
-              }}>
-                {ETHOS_AXES.flatMap((a) => [1, -1].map((t) => (
-                  <option key={`${a} ${t}`} value={`${a} ${t}`}>{ETHOS_POLES[a][t > 0 ? 1 : 0]}</option>
-                )))}
-              </select>
+              <Select
+                label="They grow more"
+                value={`${axis} ${toward}`}
+                options={ETHOS_AXES.flatMap((a) => [1, -1].map((t) => ({
+                  value: `${a} ${t}`,
+                  label: ETHOS_POLES[a][t > 0 ? 1 : 0],
+                })))}
+                onChange={(val) => {
+                  const [a, t] = val.split(" ");
+                  setAxis(a as EthosAxis);
+                  setToward(Number(t) as 1 | -1);
+                }}
+              />
               <small>
                 Now {people ? temperament(people.ethos).join(", ") || "even-tempered" : ""}.
               </small>
@@ -410,11 +436,12 @@ export function ActionDialog({
           <>
             <label>
               Faith
-              <select value={activeFaithId} onChange={(e) => setFaithId(Number(e.target.value))}>
-                {availableFaiths.map((r) => (
-                  <option key={r.id} value={r.id}>{r.name}</option>
-                ))}
-              </select>
+              <Select
+                label="Faith"
+                value={activeFaithId}
+                options={availableFaiths.map((r) => ({ value: r.id, label: r.name }))}
+                onChange={setFaithId}
+              />
             </label>
             {pick("People", activeConvertTarget, setCommunity, undefined, convertTargets)}
             <p className="muted">
@@ -430,11 +457,12 @@ export function ActionDialog({
             {pick("People breaking away", activeFaithful?.id ?? -1, setCommunity, undefined, faithful)}
             <label>
               Why they part{parentFaith ? ` from ${parentFaith.name}` : ""}
-              <select value={activeSchismCause} onChange={(e) => setSchismCause(e.target.value as SchismCause)}>
-                {schismCauses.map((c) => (
-                  <option key={c.id} value={c.id}>{c.label}</option>
-                ))}
-              </select>
+              <Select
+                label="Why they part"
+                value={activeSchismCause}
+                options={schismCauses.map((c) => ({ value: c.id, label: c.label }))}
+                onChange={setSchismCause}
+              />
               <small>It broke from its parent {SCHISM_CAUSE[activeSchismCause]}.</small>
             </label>
             <p className="muted">
@@ -453,11 +481,16 @@ export function ActionDialog({
             })}
             <label>
               Craft
-              <select value={craft} onChange={(e) => setCraft(e.target.value as Craft)}>
-                {catalog.crafts.filter((c) => !people?.crafts.includes(c.id as Craft)).map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              <Select
+                label="Craft"
+                value={craft}
+                options={catalog.crafts.filter((c) => !people?.crafts.includes(c.id as Craft)).map((c) => ({
+                  value: c.id as Craft,
+                  label: c.name,
+                  detail: c.description,
+                }))}
+                onChange={setCraft}
+              />
               <small>{catalog.crafts.find((c) => c.id === craft)?.description}</small>
             </label>
             <p className="muted">They come upon this craft and find words for it.</p>
@@ -470,24 +503,31 @@ export function ActionDialog({
           <>
             <label>
               Land
-              <select value={activeRegion} onChange={(e) => setShockRegion(Number(e.target.value))}>
-                {inhabitedLands.map((region) => {
+              <Select
+                label="Land"
+                value={activeRegion}
+                options={inhabitedLands.map((region) => {
                   const holders = living.filter((c) => c.lands.includes(region)).map((c) => c.name).join(", ");
-                  return (
-                    <option key={region} value={region}>
-                      {placeLabel(region)} ({holders})
-                    </option>
-                  );
+                  return {
+                    value: region,
+                    label: `${placeLabel(region)} (${holders})`,
+                  };
                 })}
-              </select>
+                onChange={setShockRegion}
+              />
             </label>
             <label>
               Hardship
-              <select value={shock} onChange={(e) => setShock(e.target.value as ShockKind)}>
-                {(Object.keys(SHOCK_KIND) as ShockKind[]).map((k) => (
-                  <option key={k} value={k}>{SHOCK_KIND[k].name}</option>
-                ))}
-              </select>
+              <Select
+                label="Hardship"
+                value={shock}
+                options={(Object.keys(SHOCK_KIND) as ShockKind[]).map((k) => ({
+                  value: k,
+                  label: SHOCK_KIND[k].name,
+                  detail: SHOCK_KIND[k].drives,
+                }))}
+                onChange={setShock}
+              />
               <small>{SHOCK_KIND[shock].drives}</small>
             </label>
           </>
@@ -505,14 +545,15 @@ export function ActionDialog({
                 })}
                 <label>
                   Capital
-                  <select value={capital} onChange={(e) => setCapital(Number(e.target.value))}>
-                    {people?.lands.map((region) => (
-                      <option key={region} value={region}>
-                        {placeLabel(region)}
-                        {region === people.region ? " (heart land)" : ""}
-                      </option>
-                    ))}
-                  </select>
+                  <Select
+                    label="Capital"
+                    value={capital}
+                    options={(people?.lands ?? []).map((region) => ({
+                      value: region,
+                      label: `${placeLabel(region)}${region === people?.region ? " (heart land)" : ""}`,
+                    }))}
+                    onChange={setCapital}
+                  />
                 </label>
                 <p className="muted">They organize a realm around this capital. Tribute will feed its city, and in time its court’s speech may become a standard language.</p>
               </>
@@ -526,11 +567,15 @@ export function ActionDialog({
           <>
             <label>
               State
-              <select value={activeState?.id ?? -1} onChange={(e) => setStateId(Number(e.target.value))}>
-                {standingStates.map((s) => (
-                  <option key={s.id} value={s.id}>{stateLabel(overview, s.id)} (ruled by the {overview.communities[s.rulers].name})</option>
-                ))}
-              </select>
+              <Select
+                label="State"
+                value={activeState?.id ?? -1}
+                options={standingStates.map((s) => ({
+                  value: s.id,
+                  label: `${stateLabel(overview, s.id)} (ruled by the ${overview.communities[s.rulers].name})`,
+                }))}
+                onChange={setStateId}
+              />
             </label>
             <p className="muted">
               Fixes the rulers’ speech as the realm’s written court standard. Kindred dialects level toward it and its changes slow.
@@ -544,11 +589,15 @@ export function ActionDialog({
           <>
             <label>
               State
-              <select value={activeState?.id ?? -1} onChange={(e) => setStateId(Number(e.target.value))}>
-                {standingStates.map((s) => (
-                  <option key={s.id} value={s.id}>{stateLabel(overview, s.id)} (ruled by the {overview.communities[s.rulers].name})</option>
-                ))}
-              </select>
+              <Select
+                label="State"
+                value={activeState?.id ?? -1}
+                options={standingStates.map((s) => ({
+                  value: s.id,
+                  label: `${stateLabel(overview, s.id)} (ruled by the ${overview.communities[s.rulers].name})`,
+                }))}
+                onChange={setStateId}
+              />
             </label>
             <p className="muted">
               The realm falls apart, its subject peoples go free, and any written court standard is fixed as a classical language.
@@ -566,11 +615,22 @@ export function ActionDialog({
             })}
             <label>
               Conquered people
-              <select value={other} onChange={(e) => setOther(Number(e.target.value))}>
-                {communities.filter((c) => c.id !== community).map((c) => <ContactRecipient
-                  key={c.id} id={c.id} name={c.name}
-                  read={open ? engine.contactReach(overview.point, community, c.id, "conquest") : null} />)}
-              </select>
+              <Select
+                label="Conquered people"
+                value={other}
+                summary={communities.find((c) => c.id === other)?.name ?? "Choose a people"}
+              >
+                {(close) => communities.filter((c) => c.id !== community).map((c) => (
+                  <ContactRecipient
+                    key={c.id}
+                    id={c.id}
+                    name={c.name}
+                    selected={other === c.id}
+                    read={open ? engine.contactReach(overview.point, community, c.id, "conquest") : null}
+                    onPick={() => { setOther(c.id); close(); }}
+                  />
+                ))}
+              </Select>
             </label>
             <p className={conquestReach?.ok === false ? "notice error" : "muted small"} role="status">
               {!conquestReach ? "Checking reach…" : conquestReach.ok
@@ -588,15 +648,17 @@ export function ActionDialog({
             {pick(PEOPLE_NAME, community, setCommunity)}
             <label>
               End dealings with
-              <select value={activePartner} onChange={(e) => setPartWith(Number(e.target.value))}>
-                {partners.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {overview.communities[p.id].name} ({p.ruler !== null
-                      ? (p.ruler === community ? "their subject" : "their rulers")
-                      : CONTACT_NAME[p.kind].toLowerCase()})
-                  </option>
-                ))}
-              </select>
+              <Select
+                label="End dealings with"
+                value={activePartner}
+                options={partners.map((p) => ({
+                  value: p.id,
+                  label: `${overview.communities[p.id].name} (${p.ruler !== null
+                    ? (p.ruler === community ? "their subject" : "their rulers")
+                    : CONTACT_NAME[p.kind].toLowerCase()})`,
+                }))}
+                onChange={setPartWith}
+              />
             </label>
             <p className="muted">
               Ends their contact at once. When a subject people throws off rule, it leaves the realm and its temper turns warlike.
@@ -614,11 +676,22 @@ export function ActionDialog({
             })}
             <label>
               With
-              <select value={other} onChange={(e) => setOther(Number(e.target.value))}>
-                {communities.filter((c) => c.id !== community).map((c) => <ContactRecipient
-                  key={c.id} id={c.id} name={c.name}
-                  read={open ? engine.contactReach(overview.point, community, c.id, contact) : null} />)}
-              </select>
+              <Select
+                label="With"
+                value={other}
+                summary={communities.find((c) => c.id === other)?.name ?? "Choose a people"}
+              >
+                {(close) => communities.filter((c) => c.id !== community).map((c) => (
+                  <ContactRecipient
+                    key={c.id}
+                    id={c.id}
+                    name={c.name}
+                    selected={other === c.id}
+                    read={open ? engine.contactReach(overview.point, community, c.id, contact) : null}
+                    onPick={() => { setOther(c.id); close(); }}
+                  />
+                ))}
+              </Select>
             </label>
             <fieldset>
               <legend>Kind of contact</legend>

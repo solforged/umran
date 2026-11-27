@@ -1,5 +1,6 @@
 import { Fragment, use, useEffect, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
 import type { ReadEngine, LexiconForm, LexiconRow } from "../model";
+import { Select } from "./Phrase";
 
 type OriginFilter = "all" | LexiconForm["origin"]["kind"];
 export interface DictionaryView {
@@ -85,23 +86,28 @@ export function Dictionary({
           value={query}
           onChange={(e) => filter({ query: e.target.value })}
         />
-        <select aria-label="Semantic field" value={field} onChange={(e) => filter({ field: e.target.value })}>
-          <option value="all">All fields</option>
-          {fields.map((f) => (
-            <option key={f} value={f}>
-              {f}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Origin" value={origin} onChange={(e) => filter({ origin: e.target.value as OriginFilter })}>
-          <option value="all">Any origin</option>
-          <option value="inherited">Inherited</option>
-          <option value="derived">Built from another word</option>
-          <option value="coined">Coined</option>
-          <option value="borrowed">Borrowed</option>
-          <option value="kept">Kept through a shift</option>
-          <option value="authored">The author’s</option>
-        </select>
+        <Select
+          label="Semantic field"
+          ariaLabel="Semantic field"
+          value={field}
+          options={[{ value: "all", label: "All fields" }, ...fields.map((f) => ({ value: f, label: f }))]}
+          onChange={(next) => filter({ field: next })}
+        />
+        <Select<OriginFilter>
+          label="Origin"
+          ariaLabel="Origin"
+          value={origin}
+          options={[
+            { value: "all", label: "Any origin" },
+            { value: "inherited", label: "Inherited" },
+            { value: "derived", label: "Built from another word" },
+            { value: "coined", label: "Coined" },
+            { value: "borrowed", label: "Borrowed" },
+            { value: "kept", label: "Kept through a shift" },
+            { value: "authored", label: "The author’s" },
+          ]}
+          onChange={(next) => filter({ origin: next })}
+        />
       </div>
       {fieldMap ? <FieldMap shown={shown} filtered={query.trim() !== "" || origin !== "all"} concept={concept} onOpen={open} onPreview={onPreviewConcept} /> : null}
       <div

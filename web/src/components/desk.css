@@ -4,7 +4,7 @@
 .desk-first strong { font-size: 1.05rem; font-weight: 600; line-height: 1.35; }
 .desk-field-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-soft); }
 .desk-choices label, .compared-choices label { display: flex; flex-direction: column; gap: .2rem; font-size: var(--dense-size); }
-.desk-choices select, .compared-choices select { max-width: 100%; }
+.desk-choices :is(select, .select-button), .compared-choices :is(select, .select-button) { max-width: 100%; }
 .desk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .75rem; margin: .65rem 0; }
 .desk-actions > .desk-method-note { flex-basis: 100%; margin: 0; }
 .desk-reading { display: grid; grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr); gap: 1.35rem; align-items: start; }

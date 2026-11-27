@@ -4,6 +4,7 @@ import type { Catalog, HistoryPoint, Naming, Overview, SettlementChoice, Settlem
 import { YEARS } from "../model";
 import { landLabel } from "../lore";
 import { NamingSelect } from "./NamingSelect";
+import { Select } from "./Phrase";
 import { closeClosingDialogs } from "../motion";
 
 export interface SettlementDraft {
@@ -103,10 +104,19 @@ export function SettlementDesk({ draft, closing, preview, error, overview, map, 
         <input type="range" min={5} max={95} step={5} value={draft.share * 100} onChange={(e) => onChange({ ...draft, share: Number(e.target.value) / 100 })} />
       </label> : null}
       <label className="settlement-destination">{draft.intent === "partition" ? "The new heart" : "Where they settle"}
-        <select value={draft.destination ?? ""} onChange={(e) => onChange({ ...draft, destination: e.target.value === "" ? null : Number(e.target.value) })}>
-          <option value="">Choose on the chart or here…</option>
-          {options.map((o) => <option key={o.region} value={o.region}>{landTitle(overview, map, o.region)}{o.reason ? " · unavailable" : ""}</option>)}
-        </select>
+        <Select<number | "">
+          label={draft.intent === "partition" ? "The new heart" : "Where they settle"}
+          value={draft.destination ?? ""}
+          options={[
+            { value: "", label: "Choose on the chart or here…" },
+            ...options.map((o) => ({
+              value: o.region,
+              label: landTitle(overview, map, o.region),
+              detail: o.reason ?? undefined,
+            })),
+          ]}
+          onChange={(dest) => onChange({ ...draft, destination: dest === "" ? null : dest })}
+        />
       </label>
       <p className="settlement-key"><i className="eligible" />{eligible} possible {draft.intent === "partition" ? "hearts" : "destinations"}<i className="remaining" />Remain<i className="arriving" />{draft.intent === "partition" ? "Part" : "Arrive"}</p>
       {draft.destination === null ? <p className="settlement-invitation">{eligible ? "Choose a marked land to see what the decision would do." : draft.intent === "partition" ? "A territorial division needs at least two connected holdings. Sending settlers can begin a new people elsewhere." : "No land can receive this group from all its inhabited places. Try a smaller share, or explore seafaring and nearer lands."}</p> : null}

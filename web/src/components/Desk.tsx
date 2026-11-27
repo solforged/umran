@@ -2,6 +2,7 @@ import { use, useEffect, useId, useRef, useState, type CSSProperties } from "rea
 import type { Correspondences, MeaningSet, NotebookNote, PairPositions, Read, Segment, Truth } from "../model";
 import { YEARS } from "../model";
 import { LoanCauseText, type ChapterContext } from "./LanguageChapter";
+import { Select } from "./Phrase";
 import { makeNote } from "./Margin";
 import { Pending } from "./Pending";
 import "./desk.css";
@@ -45,10 +46,14 @@ export function Desk({ first, second, meanings = "core", ctx, onSaveNote, onStar
     <div className="desk-choices">
       <div className="desk-first"><span className="desk-field-label">First language</span><strong>{ctx.overview.varieties[first]?.name ?? "An unrecorded language"}</strong></div>
       <label htmlFor={`${id}-language`}><span className="desk-field-label">Compare with</span>
-        <select id={`${id}-language`} value={other ?? ""} disabled={!choices.length} onChange={(event) => setChosen(Number(event.currentTarget.value))}>
-          {!choices.length ? <option value="">No other living language</option> : null}
-          {choices.map((variety) => <option key={variety.id} value={variety.id}>{variety.name}</option>)}
-        </select>
+        <Select<number | "">
+          id={`${id}-language`}
+          label="Compare with"
+          value={other ?? ""}
+          disabled={!choices.length}
+          options={choices.length ? choices.map((variety) => ({ value: variety.id, label: variety.name })) : [{ value: "", label: "No other living language" }]}
+          onChange={(chosenId) => { if (typeof chosenId === "number") setChosen(chosenId); }}
+        />
       </label>
       <Pending reading={sets} label="Reading the meaning sets…">
         <MeaningChoice reading={sets} value={meaningSet} onChange={setMeaningSet} id={`${id}-meanings`} />
@@ -63,9 +68,7 @@ export function Desk({ first, second, meanings = "core", ctx, onSaveNote, onStar
 function MeaningChoice({ reading, value, onChange, id }: { reading: Read<MeaningSet[]>; value: string; onChange: (value: string) => void; id: string }) {
   const sets = use(reading);
   return <label htmlFor={id}><span className="desk-field-label">Meanings</span>
-    <select id={id} value={value} onChange={(event) => onChange(event.currentTarget.value)}>
-      {sets.map((set) => <option key={set.id} value={set.id}>{set.label}</option>)}
-    </select>
+    <Select id={id} label="Meanings" value={value} options={sets.map((set) => ({ value: set.id, label: set.label }))} onChange={onChange} />
   </label>;
 }
 

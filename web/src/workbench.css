@@ -19,7 +19,8 @@
 .settlement-intents small { display: block; font-size: .83rem; color: var(--ink-soft); line-height: 1.3; margin-top: .15rem; }
 .settlement-share, .settlement-destination { display: block; margin: .8rem 0; }
 .settlement-share strong { float: right; font-variant-numeric: tabular-nums; }
-.settlement-desk input[type=range], .settlement-destination select { display: block; width: 100%; margin-top: .35rem; min-width: 0; }
+.settlement-desk input[type=range], .settlement-destination :is(select, .select-button) { display: block; width: 100%; margin-top: .35rem; min-width: 0; }
+.settlement-destination .select-button { display: inline-flex; }
 .settlement-key { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .4rem; font-size: .78rem; color: var(--ink-soft); }
 .settlement-key i { display: inline-block; width: .6rem; height: .6rem; background: #648571; border: 1px solid #47705a; }
 .settlement-key .remaining { margin-left: .4rem; background: #6985a2; border-color: #486a8e; }
@@ -353,7 +354,19 @@ kbd { font: .75rem var(--serif); color: var(--ink-soft); border: 1px solid var(-
    lowercase run-on after the entry's full stop. */
 .annal-cause { display: block; font-style: italic; color: var(--ink-soft); font-size: .9em; text-align: left; }
 .map-caption > .annal-cause { flex: none; max-width: 13rem; }
-.decide { margin: .5rem 0; color: var(--accent); border-color: var(--line); }
+.decide {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  margin: .5rem 0;
+  color: var(--accent);
+  border-color: var(--ink-soft);
+  background: color-mix(in srgb, var(--paper-raised) 88%, var(--accent-mute));
+}
+.decide[aria-expanded="true"] {
+  border-color: var(--accent);
+  background: var(--accent-mute);
+}
 .people-land { margin-top: .5rem; }
 .people-temper { margin-bottom: 0; }
 

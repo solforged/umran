@@ -4,6 +4,7 @@ import { YEARS } from "../model";
 import { attempt } from "../engine";
 import { LIVELIHOOD_NAME } from "../lore";
 import { Modal } from "./Modal";
+import { Select } from "./Phrase";
 import { MapView, type MapCamera } from "./MapView";
 import { Specimen } from "./Specimen";
 import { FamilyTree } from "./FamilyTree";
@@ -62,9 +63,9 @@ export function TellingComparison({ open, engine, overview, map, other, onClose,
     <div className="telling-comparison">
       <div className="comparison-tools">
         <p><strong>{leftTitle.name}</strong><span className="muted"> compared with</span></p>
-        <label>Another telling<select value={rightId} onChange={(e) => setRightId(Number(e.target.value))}>
-          {overview.tellings.filter((t) => t.id !== leftId).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-        </select></label>
+        <label>Another telling<Select label="Another telling" value={rightId}
+          options={overview.tellings.filter((t) => t.id !== leftId).map((t) => ({ value: t.id, label: t.name }))}
+          onChange={setRightId} /></label>
         <label className="comparison-year">Year {generation * YEARS}<input aria-label="Comparison year" type="range" min={0} max={through} value={generation} disabled={through === 0} onChange={(e) => setYear(Number(e.target.value))} /></label>
       </div>
       <p className="muted small">Both tellings are read at the same year. The shorter reaches year {through * YEARS}; continuing either telling is a separate decision.</p>
@@ -95,9 +96,12 @@ export function TellingComparison({ open, engine, overview, map, other, onClose,
         <section className="comparison-investigation">
           <h3>A people through both tellings</h3>
           <p className="muted small">These peoples were already present in year {comparison.diverged * YEARS}. Later descendants belong to their own telling.</p>
-          {shared.length ? <label>Follow a shared people<select value={selected} onChange={(e) => setPerson(Number(e.target.value))}>
-            {shared.map((id) => <option key={id} value={id}>{comparison.left.communities[id].name}{comparison.left.communities[id].name !== comparison.right.communities[id].name ? ` / ${comparison.right.communities[id].name}` : ""}</option>)}
-          </select></label> : <p>No people had yet been founded when these tellings separated.</p>}
+          {shared.length ? <label>Follow a shared people<Select label="Follow a shared people" value={selected}
+            options={shared.map((id) => ({
+              value: id,
+              label: `${comparison.left.communities[id].name}${comparison.left.communities[id].name !== comparison.right.communities[id].name ? ` / ${comparison.right.communities[id].name}` : ""}`,
+            }))}
+            onChange={setPerson} /></label> : <p>No people had yet been founded when these tellings separated.</p>}
           <div className="comparison-accounts">
             {sides.map((side) => {
               const c = side.communities[selected];
@@ -119,9 +123,9 @@ export function TellingComparison({ open, engine, overview, map, other, onClose,
               </article>;
             })}
           </div>
-          {concepts.length ? <section className="comparison-words"><label>Read a meaning in both languages<select value={concept} onChange={(e) => setConcept(e.target.value)}>
-            {concepts.map(([id, gloss]) => <option value={id} key={id}>{gloss}</option>)}
-          </select></label>
+          {concepts.length ? <section className="comparison-words"><label>Read a meaning in both languages<Select label="Read a meaning in both languages" value={concept}
+            options={concepts.map(([id, gloss]) => ({ value: id, label: gloss }))}
+            onChange={setConcept} /></label>
             <div className="comparison-accounts">{sides.map((side, index) => {
               const word = lexicons[index].find((w) => w.concept === concept);
               return <article key={side.telling}><p className="comparison-caption">{title(side)}</p>

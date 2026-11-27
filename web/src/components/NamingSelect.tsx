@@ -1,5 +1,5 @@
 import type { Catalog, Naming } from "../model";
-import type { Choice } from "./Phrase";
+import { Select, type Choice } from "./Phrase";
 
 export function encodeNaming(n: Naming | null): string {
   return n ? JSON.stringify(n) : "";
@@ -9,7 +9,7 @@ export function decodeNaming(key: string): Naming | null {
   return key ? JSON.parse(key) as Naming : null;
 }
 
-/// The name meanings shared by inline phrases and native selectors.
+/// The name meanings shared by inline phrases and field selectors.
 export function namingChoices(catalog: Catalog, daughter = false, parent?: string): Choice[] {
   const of = daughter && parent ? parent : "people";
   return [
@@ -48,17 +48,11 @@ export function NamingSelect({
 }) {
   const choices = namingChoices(catalog, daughter, parent);
   return (
-    <select value={encodeNaming(value)} onChange={(e) => onChange(decodeNaming(e.target.value))}>
-      {choices.filter((choice) => choice.group === undefined).map((choice) => (
-        <option key={choice.key} value={choice.key}>{choice.text}</option>
-      ))}
-      {["From their land", "With an epithet"].map((group) => (
-        <optgroup key={group} label={group}>
-          {choices.filter((choice) => choice.group === group).map((choice) => (
-            <option key={choice.key} value={choice.key}>{choice.text}</option>
-          ))}
-        </optgroup>
-      ))}
-    </select>
+    <Select
+      label="How the people is named"
+      value={encodeNaming(value)}
+      options={choices.map((c) => ({ value: c.key, label: c.text, group: c.group }))}
+      onChange={(key) => onChange(decodeNaming(key))}
+    />
   );
 }

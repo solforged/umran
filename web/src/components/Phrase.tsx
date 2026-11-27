@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from "react";
-import { Popover } from "./Popover";
+import { ChevronDown } from "lucide-react";
+import { Popover, type PopoverAlign } from "./Popover";
 
 export interface Choice {
   /// Stable key; "" is allowed (the default/unset choice).
@@ -9,6 +10,18 @@ export interface Choice {
   /// Choices with the same group sit together in first-seen order.
   group?: string;
   /// Optional tooltip for the menu row.
+  title?: string;
+}
+
+export interface SelectOption<V extends string | number = string> {
+  value: V;
+  label: ReactNode;
+  /// Shown in the closed button when different from `label`.
+  summary?: ReactNode;
+  /// Secondary note shown beneath or beside the label in the menu.
+  detail?: ReactNode;
+  group?: string;
+  disabled?: boolean;
   title?: string;
 }
 
@@ -68,6 +81,97 @@ export function Phrase({ label, value, choices, onChange }: {
               }}
             >
               {choice.text}
+            </button>
+          ))}
+        </Fragment>
+      ))}
+    </Popover>
+  );
+}
+
+/// A manuscript-styled dropdown field backed by `Popover` rather than OS chrome.
+export function Select<V extends string | number = string>({
+  id,
+  label,
+  ariaLabel,
+  value,
+  options = [],
+  summary,
+  disabled = false,
+  className,
+  align = "start",
+  onChange,
+  children,
+}: {
+  id?: string;
+  label: string;
+  ariaLabel?: string;
+  value: V;
+  options?: SelectOption<V>[];
+  summary?: ReactNode;
+  disabled?: boolean;
+  className?: string;
+  align?: PopoverAlign;
+  onChange?: (value: V) => void;
+  children?: (close: () => void) => ReactNode;
+}): ReactNode {
+  const selected = options.find((opt) => opt.value === value) ?? options[0];
+  const shown = summary !== undefined ? summary : (selected?.summary ?? selected?.label ?? "");
+  const groups = new Map<string | undefined, SelectOption<V>[]>();
+  for (const opt of options) {
+    const bucket = groups.get(opt.group);
+    if (bucket) bucket.push(opt);
+    else groups.set(opt.group, [opt]);
+  }
+
+  return (
+    <Popover
+      label={label}
+      role="menu"
+      side="bottom"
+      align={align}
+      className="select-panel"
+      trigger={(props, open) => (
+        <button
+          id={id}
+          type="button"
+          className={className ? `select-button ${className}` : "select-button"}
+          aria-label={ariaLabel}
+          disabled={disabled}
+          {...props}
+          onKeyDown={(event) => {
+            if (!disabled && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+              event.preventDefault();
+              if (!open) props.onClick();
+            }
+          }}
+        >
+          <span className="select-value">{shown}</span>
+          <ChevronDown size={14} aria-hidden="true" className="select-caret" />
+        </button>
+      )}
+    >
+      {(close) => children ? children(close) : Array.from(groups, ([group, entries]) => (
+        <Fragment key={group === undefined ? "ungrouped" : `group:${group}`}>
+          {group !== undefined ? <small className="phrase-group">{group}</small> : null}
+          {entries.map((opt) => (
+            <button
+              key={String(opt.value)}
+              type="button"
+              className="select-option"
+              role="menuitemradio"
+              aria-checked={opt.value === value}
+              disabled={opt.disabled}
+              title={opt.title}
+              onClick={() => {
+                onChange?.(opt.value);
+                close();
+              }}
+            >
+              <span className="select-option-body">
+                <span>{opt.label}</span>
+                {opt.detail ? <small>{opt.detail}</small> : null}
+              </span>
             </button>
           ))}
         </Fragment>

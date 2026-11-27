@@ -134,6 +134,8 @@ describe("what-if decisions, simulation pace, and word builder", () => {
       <ActionDialog open={false} kind="collapse" catalog={catalog} overview={overview} engine={engine} selected={0} onClose={() => undefined} onAction={() => undefined} />,
     );
     expect(html).toContain("Talon (ruled by the Tal)");
+    expect(html).toContain("select-button");
+    expect(html).not.toContain("<select");
     expect(html).toContain("Decide and run 250y");
   });
 

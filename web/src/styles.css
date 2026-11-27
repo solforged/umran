@@ -265,6 +265,52 @@ select {
   background-repeat: no-repeat;
 }
 
+.select-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-bottom-color: var(--ink-soft);
+  background: var(--paper-raised);
+  border-radius: 0;
+  padding: 0.28rem 0.55rem;
+  text-align: left;
+}
+
+.form .select-button,
+.layers-menu .select-button {
+  width: 100%;
+}
+
+.select-button:hover:not(:disabled),
+.select-button[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+
+.select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.select-caret {
+  flex: none;
+  color: var(--ink-soft);
+  transition: transform 120ms, color 120ms;
+}
+
+.select-button:hover:not(:disabled) .select-caret,
+.select-button[aria-expanded="true"] .select-caret {
+  color: var(--accent);
+}
+
+.select-button[aria-expanded="true"] .select-caret {
+  transform: rotate(180deg);
+}
+
 select:hover:not(:disabled),
 input[type="search"]:hover:not(:disabled),
 input[type="number"]:hover:not(:disabled) {
@@ -2479,19 +2525,41 @@ button.play {
 
 .phrase-group {
   display: block;
-  padding: 0.25rem 0.55rem 0.1rem;
+  padding: 0.35rem 0.55rem 0.15rem;
   color: var(--ink-soft);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
 }
 
-/* A chosen row in any menu carries a bullet; the others keep its room. */
+/* A chosen row in any menu carries a rubric lozenge; the others keep its room. */
 .popover-panel [role="menuitemradio"]::before {
   content: "";
-  flex: 0 0 0.65em;
+  flex: 0 0 0.7em;
+  color: var(--accent);
+  font-size: 0.62em;
+  line-height: 1;
+}
+
+.popover-panel [role="menuitemradio"][aria-checked="true"] {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .popover-panel [role="menuitemradio"][aria-checked="true"]::before {
-  content: "•";
+  content: "◆";
+}
+
+.select-option-body {
+  display: grid;
+  min-width: 0;
+}
+
+.select-option-body small {
+  color: var(--ink-soft);
+  font-weight: normal;
+  font-style: italic;
+  line-height: 1.25;
 }
 
 .setup-foot {
@@ -2544,12 +2612,28 @@ button.play {
   max-width: min(24rem, calc(100vw - 1rem));
   max-height: calc(100dvh - 1rem);
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
   padding: 0.35rem;
-  background: var(--paper-raised);
+  background-color: var(--paper-raised);
+  background-image: var(--grain);
   color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+  border: 1px solid var(--ink-soft);
+  outline: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  outline-offset: -3px;
+  border-radius: 0;
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
+  animation: popover-settle 110ms var(--paper-ease);
+}
+
+.popover-panel.select-panel {
+  min-width: max(9rem, var(--popover-anchor-width, 12rem));
+}
+
+@keyframes popover-settle {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
 }
 
 .popover-panel[role="menu"] {
@@ -2578,6 +2662,10 @@ button.play {
   font: inherit;
   font-variant: normal;
   letter-spacing: normal;
+}
+
+:root .popover-panel[role="menu"] > :is(button, label) + :is(button, label) {
+  border-top: 1px dotted color-mix(in srgb, var(--line) 55%, transparent);
 }
 
 :root .popover-panel[role="menu"] > :is(button, label):is(:hover, :focus-visible) {

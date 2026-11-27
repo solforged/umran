@@ -93,6 +93,7 @@ function editionDom(root: HTMLElement): HTMLElement {
   book.removeAttribute("role");
   book.removeAttribute("aria-modal");
   book.querySelectorAll(CHROME).forEach((element) => element.remove());
+  book.querySelectorAll("input, select, .select-button, textarea, script, link, style").forEach((element) => element.remove());
   book.querySelectorAll("details").forEach((element) => { element.open = true; });
   const ids = new Set([book.id, ...Array.from(book.querySelectorAll("[id]"), (element) => element.id)]);
   for (const control of book.querySelectorAll<HTMLElement>("a, button, [data-book-target]")) {
@@ -112,7 +113,6 @@ function editionDom(root: HTMLElement): HTMLElement {
     replacement.append(...Array.from(control.childNodes));
     control.replaceWith(replacement);
   }
-  book.querySelectorAll("input, select, textarea, script, link, style").forEach((element) => element.remove());
   for (const element of [book, ...book.querySelectorAll("*")]) {
     for (const attribute of Array.from(element.attributes)) {
       if (attribute.name.startsWith("on") || ["tabindex", "aria-selected", "aria-controls", "aria-expanded"].includes(attribute.name)) element.removeAttribute(attribute.name);
