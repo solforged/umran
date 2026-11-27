@@ -71,7 +71,10 @@ use std::collections::BTreeMap;
 /// Revision 69 adds ergative alignment, adposition and modifier order, crossed
 /// nominal inflection, writing systems with script diffusion, and corpus
 /// inscriptions.
-pub const ENGINE_REVISION: u32 = 69;
+/// Revision 70 expands script glyph inventories to avoid phoneme collisions,
+/// fixes script kind assignment on author reform, and polishes phrasebook
+/// glosses and translations.
+pub const ENGINE_REVISION: u32 = 70;
 /// Revision 33 replaces flat geography and its region identities with a sphere.
 /// Earlier region-targeted actions cannot be replayed on the spherical mesh.
 pub const SPHERICAL_GEOGRAPHY_REVISION: u32 = 33;

@@ -10,7 +10,7 @@ use crate::rng::{index, key, stream, weighted_index};
 use crate::world::World;
 use rand::Rng;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -71,29 +71,43 @@ impl Ductus {
 
     fn pool_range(self) -> std::ops::Range<usize> {
         match self {
-            Self::Chiselled => 0..10,
-            Self::Reed => 10..20,
-            Self::Barred => 20..30,
-            Self::Rounded => 30..40,
+            Self::Chiselled => 0..24,
+            Self::Reed => 24..48,
+            Self::Barred => 48..72,
+            Self::Rounded => 72..96,
         }
     }
 }
 
-/// 40 calligraphic base glyphs in a `0 0 12 16` viewBox (baseline y=13, cap y=3),
-/// grouped in four 10-glyph ductus families.
+/// 96 calligraphic base glyphs in a `0 0 12 16` viewBox (baseline y=13, cap y=3),
+/// grouped in four 24-glyph ductus families.
 pub const BASE_PATHS: &[&str] = &[
-    // 0..10 Chiselled (epigraphic / runic / Phoenician)
-    "M6 3 V13 M3 5 L6 3 L9 5",
-    "M3 3 V13 M3 4 L9 7 L3 10",
-    "M3 13 L6 3 L9 13 M4.2 9.5 H7.8",
-    "M3 3 L9 13 M9 3 L3 13",
-    "M3 3 V13 L9 8 Z",
-    "M8 3 L3 8 L8 13 M8 3 V13",
-    "M3 3 H9 L4 13 H9",
-    "M6 3 L10 8 L6 13 L2 8 Z",
-    "M3 3 V13 M9 3 V13 M3 8 H9",
+    // 0..24 Chiselled (epigraphic / runic / Sabaean / Old Turkic angular strokes)
+    "M6 3 V13 M3 5.5 L6 3 L9 5.5",
+    "M3.5 3 V13 M3.5 4.5 L9 7.5 L3.5 10.5",
     "M6 3 V13 M2.5 5.5 L6 8.5 L9.5 5.5",
-    // 10..20 Reed (Aramaic / Syriac / Avestan curves & hooks)
+    "M6 3 V13 M2.5 10.5 L6 7.5 L9.5 10.5",
+    "M4 3 V13 M4 4.5 L9.5 7 M4 8.5 L9.5 11",
+    "M8.5 3 V13 M8.5 4 L3 7.5 L8.5 11",
+    "M6 3 L10 8 L6 13 L2 8 Z",
+    "M6 3 L9.5 6.5 L6 10 L2.5 6.5 Z M6 10 V13",
+    "M3 3 L9 13 V3 L3 13 Z",
+    "M2.5 12.5 L6 3.5 L9.5 12.5 M4.5 12.5 L6 8.5 L7.5 12.5",
+    "M3.5 3 L8.5 6.5 L3.5 9.5 L8.5 13",
+    "M8.5 3 L3.5 6.5 L8.5 9.5 L3.5 13",
+    "M3 3 H9 V8 H3 Z M6 8 V13",
+    "M4 3 V13 M8 3 V8 L4 11",
+    "M6 3 V13 M3 3 H9 M3 3 L4.5 6 M9 3 L7.5 6",
+    "M6 3 V13 M3 5 L9 11",
+    "M6 3 V13 M9 5 L3 11",
+    "M3 3 V13 M3 5.5 L9 3.5 M3 9.5 L9 7.5",
+    "M6 3 L9.5 9.5 H2.5 Z M3 13 H9",
+    "M2.5 3.5 H9.5 L6 10 Z M6 10 V13",
+    "M3.5 3 V13 M8.5 3 V13 M3.5 5.5 L8.5 9.5",
+    "M2.5 7 L6 3 L9.5 7 M6 3 V13 M4 11 H8",
+    "M4 13 V3 L9.5 5.5 L6 8.5 L9.5 13",
+    "M2.5 6 L6 3 L9.5 6 M2.5 11.5 L6 8.5 L9.5 11.5",
+    // 24..48 Reed (Aramaic / Syriac / Nabataean / Avestan curves & hooks)
     "M8.5 3.5 Q3 4 3.5 8.5 Q4 13 9 12.5",
     "M3 4 Q8.5 3.5 8 8.5 Q7.5 13 3 12.5 M6 8 H9.5",
     "M3 12.5 Q3.5 4 7.5 4 Q10 4 9 8.5 L6 13",
@@ -104,7 +118,21 @@ pub const BASE_PATHS: &[&str] = &[
     "M8.5 3.5 V12.5 Q5 13 3 10.5 Q2.5 7.5 6.5 7",
     "M3 4.5 Q6 8 9 4.5 M6 7 V13",
     "M3 10.5 Q3 4 7.5 4 Q9.5 4 9.5 7 Q9.5 10 5.5 10 L9 13",
-    // 20..30 Barred (Brahmi / Devanagari / Tibetan head-bar)
+    "M2.5 4.5 Q6 3 6.5 6.5 Q7 10 3.5 12.5 M6.5 7 Q9.5 7.5 9.5 12.5",
+    "M3.5 3.5 Q9 3.5 8.5 7.5 Q8 11 4.5 12.5 L2.5 11",
+    "M2.5 11.5 Q5.5 13 8.5 10 Q10 7.5 7.5 3.5",
+    "M3 4 Q7 3.5 8.5 6 Q9.5 8.5 5 9 Q2.5 9.5 4 12.5 H9",
+    "M8.5 3.5 Q5.5 6 5.5 12.5 M2.5 5.5 Q5.5 8 8.5 9.5",
+    "M2.5 4.5 Q4 10.5 9.5 9.5 M5.5 3.5 Q6 7.5 9.5 6.5",
+    "M4.5 3.5 Q3 8 4 12.5 Q7.5 13 9.5 10.5 M4 7.5 Q7.5 6.5 9 4.5",
+    "M9.5 11.5 Q6.5 13 3.5 10 Q2 7.5 4.5 3.5 M4 8 H8",
+    "M8.5 3.5 Q4 4.5 3 8 Q2.5 11.5 6.5 11 L9.5 13",
+    "M2.5 5 Q6 3 9.5 5 M4.5 4.5 Q3.5 10 7.5 12.5",
+    "M6 3.5 Q9.5 6 6.5 9.5 Q4 12 3 13 M6 3.5 Q3 6 5.5 8.5",
+    "M2.5 4 H7.5 Q9.5 4 8.5 7.5 Q7.5 11 3.5 12.5 M5 7.5 L9 12.5",
+    "M3.5 3.5 Q2.5 9 5.5 12.5 M7.5 3.5 Q6.5 9 9.5 12.5",
+    "M3 8 Q6 3.5 9 8 Q6 12.5 3 8 M6 8 L9.5 12.5",
+    // 48..72 Barred (Brahmi / Devanagari / Tibetan head-bar)
     "M1.5 3.5 H10.5 M6 3.5 V13 M6 7.5 Q2.5 7.5 3 10.5 Q3.5 12.5 6 11",
     "M1.5 3.5 H10.5 M4 3.5 V11 Q4 13 6.5 13 Q9 13 9 9.5 V3.5",
     "M1.5 3.5 H10.5 M8.5 3.5 V13 M8.5 6.5 Q3.5 6 3.5 9.5 Q3.5 12.5 8.5 11.5",
@@ -114,8 +142,22 @@ pub const BASE_PATHS: &[&str] = &[
     "M1.5 3.5 H10.5 M3.5 3.5 V13 M3.5 8 H8.5 V13",
     "M1.5 3.5 H10.5 M8 3.5 Q3 5.5 3.5 9.5 Q4 13 8.5 12.5",
     "M1.5 3.5 H10.5 M4 3.5 L8.5 8.5 L4 13",
-    "M1.5 3.5 H10.5 M5.5 3.5 V13 M8.5 3.5 V10.5",
-    // 30..40 Rounded (Georgian / Burmese / Pallava bowls & arches)
+    "M1.5 3.5 H10.5 M5 3.5 V13 M8.5 3.5 V10.5",
+    "M1.5 3.5 H10.5 M4 3.5 V13 M4 7 Q9 7 9 9.8 Q9 12.5 4 11.5",
+    "M1.5 3.5 H10.5 M7.5 3.5 Q3.5 5 3.5 7.5 Q3.5 9.5 8 10 Q9 12.5 4 13",
+    "M1.5 3.5 H10.5 M3.5 3.5 L6 9.5 L8.5 3.5 M6 9.5 V13",
+    "M1.5 3.5 H10.5 M6 3.5 V13 M3 8 Q6 6 9 8",
+    "M1.5 3.5 H10.5 M3 3.5 Q3 9 6 8.5 M8.5 3.5 V13",
+    "M1.5 3.5 H10.5 M3.5 12.5 V8.5 Q3.5 5.5 6 5.5 Q8.5 5.5 8.5 8.5 V12.5",
+    "M1.5 3.5 H10.5 M3.5 3.5 Q3.5 8.5 6 8.5 Q8.5 8.5 8.5 3.5 M6 8.5 Q6 12.5 9.5 12.5",
+    "M1.5 3.5 H10.5 M4 3.5 V11.5 Q4 13 7 12 M4 7.5 H9",
+    "M1.5 3.5 H10.5 M8.5 3.5 L3.5 8.5 L8.5 13",
+    "M1.5 3.5 H10.5 M8 3.5 V13 M3.5 3.5 V9.5 Q3.5 12 6 11.5 L8 9.5",
+    "M1.5 3.5 H10.5 M3 3.5 V10.5 M6 3.5 V13 M9 3.5 V10.5",
+    "M1.5 3.5 H10.5 M4.5 3.5 Q8.5 5.5 8 8.5 Q7.5 11.5 3.5 10.5 L7.5 13",
+    "M1.5 3.5 H10.5 M6 4.5 L9 8.5 L6 12.5 L3 8.5 Z",
+    "M1.5 3.5 H10.5 M4 3.5 V8.5 Q4 12 9.5 12.5 M8.5 3.5 V9",
+    // 72..96 Rounded (Georgian / Burmese / Sinhala / Pallava bowls & arches)
     "M3 12.5 V7 Q3 3.5 6 3.5 Q9 3.5 9 7 V12.5",
     "M8.5 5.5 Q6 2.5 3.5 5.5 Q2 9 4.5 12 Q7.5 13.5 9.5 10.5",
     "M3.5 4 Q8.5 4 8.5 6.8 Q8.5 8.5 5.5 8.5 Q9 8.5 9 11.2 Q9 13 3.5 13",
@@ -126,6 +168,20 @@ pub const BASE_PATHS: &[&str] = &[
     "M8.5 3.5 Q4 3.5 4 7.5 Q4 10.5 7 10.5 Q9.5 10.5 9.5 12.5 Q9.5 13.5 4.5 13",
     "M3 8 Q3 3.5 6.5 3.5 Q9.5 3.5 9.5 7 Q9.5 10 6.5 10 V13",
     "M3.5 13 V6.5 Q3.5 3.5 6 3.5 Q8.5 3.5 8.5 6.5 Q8.5 9.5 5.5 9.5",
+    "M2 8.5 Q2 12.5 4.2 12.5 Q6 12.5 6 8.5 Q6 12.5 7.8 12.5 Q10 12.5 10 8.5 Q10 4.5 7.5 4.5",
+    "M2 12.5 V7.5 Q2 4.5 4 4.5 Q6 4.5 6 7.5 V12.5 M6 7.5 Q6 4.5 8 4.5 Q10 4.5 10 7.5 V12.5",
+    "M6 3.5 Q9.5 7.5 8.5 11 Q6 13.5 3.5 11 Q2.5 7.5 6 3.5",
+    "M6 13 Q9.5 9 8.5 5.5 Q6 3 3.5 5.5 Q2.5 9 6 13",
+    "M3 6.5 Q3 3.5 6 3.5 Q9 3.5 9 6.5 Q9 9.5 6 9.5 Q3 9.5 3 11.5 Q3 13 8.5 13",
+    "M3.5 3.5 Q2.5 12.5 6 12.5 Q9.5 12.5 8.5 3.5 M4.5 7 Q6 8.5 7.5 7",
+    "M9 12.5 V7 Q9 3.5 6 3.5 Q3 3.5 3 7 Q3 10 6 10",
+    "M6 3.5 Q8.5 3.5 8.5 6 Q8.5 8.2 6 8.2 Q3.5 8.2 3.5 6 Q3.5 3.5 6 3.5 M6 8.2 Q9 8.2 9 10.8 Q9 13 6 13 Q3 13 3 10.8 Q3 8.2 6 8.2",
+    "M3 4.5 Q6 3 9 4.5 M6 3.8 V8 Q9 8 9 10.5 Q9 13 6 13 Q3 13 3 10.5 Q3 8 6 8",
+    "M9 8 Q9 3.5 5.5 3.5 Q2.5 3.5 2.5 8 Q2.5 12.5 6.5 12.5 Q9.5 12.5 9.5 9.5 Q9.5 7 6.5 7 Q4.5 7 4.5 9",
+    "M2.5 9 Q2.5 4 5.5 4 Q8.5 4 8.5 7.5 M5.5 7.5 Q9.5 7.5 9.5 10.5 Q9.5 13 5.5 13 Q2.5 13 2.5 10.5",
+    "M3 3.5 Q9 5 9 8.2 Q9 11.5 3 13 M3 8.2 Q6 6.5 9 8.2",
+    "M2.5 5.5 Q2.5 3.5 4.5 3.5 Q6 3.5 6 5.5 Q6 3.5 7.5 3.5 Q9.5 3.5 9.5 5.5 Q9.5 12.5 6 12.5 Q2.5 12.5 2.5 5.5",
+    "M6 3.5 Q3 3.5 3 6.5 Q3 9 6 9 V12.5 Q8.5 13 9.5 11",
 ];
 
 /// Diacritic paths in the same `0 0 12 16` viewBox for vowel marks, virama, and length.
@@ -136,6 +192,10 @@ pub const MARK_PATHS: &[&str] = &[
     "M4 14.4 Q6 15.8 8 14.4",          // 3: bowl below
     "M6 13.8 L4.5 15.4",               // 4: hook below
     "M3.5 1.4 H8.5",                   // 5: macron/bar above
+    "M7.5 1.8 L4.5 0.6",               // 6: grave/back hook above
+    "M3.8 1.6 L6 0.4 L8.2 1.6",        // 7: chevron above
+    "M3.8 14.2 L6 15.5 L8.2 14.2",     // 8: wedge below
+    "M4.2 1.2 H5.2 M6.8 1.2 H7.8",     // 9: twin dots above
 ];
 pub const VIRAMA_PATH: &str = "M7.5 13.6 L10 15.2";
 pub const GEMINATE_PATH: &str = "M4.5 14.8 H7.5";
@@ -296,9 +356,9 @@ impl Script {
                         if i + 1 < form.segs.len() && CATALOG.get(form.segs[i + 1].phone).is_vowel()
                         {
                             let v = form.segs[i + 1];
-                            let v_shift = self.vowel_mark(v.phone).wrapping_mul(3);
-                            let syll =
-                                start + (c_glyph.wrapping_sub(start).wrapping_add(v_shift)) % span;
+                            let v_shift = usize::from(self.vowel_mark(v.phone)) * 3;
+                            let syll = start
+                                + ((usize::from(c_glyph) + v_shift) % usize::from(span)) as u8;
                             out.push(EncodedGlyph {
                                 base: syll,
                                 mark: None,
@@ -426,6 +486,17 @@ impl World {
         inventor: Option<usize>,
         donor_script: Option<usize>,
     ) -> usize {
+        self.adopt_script_with(variety, inventor, donor_script, None, None)
+    }
+
+    fn adopt_script_with(
+        &mut self,
+        variety: usize,
+        inventor: Option<usize>,
+        donor_script: Option<usize>,
+        forced_kind: Option<ScriptKind>,
+        forced_direction: Option<ScriptDirection>,
+    ) -> usize {
         if let Some(existing) = self.varieties[variety].script {
             return existing;
         }
@@ -450,7 +521,7 @@ impl World {
             && speech.profile.phonotactics.open_medial;
         let root_pattern = speech.morphology.kind == MorphologyKind::RootPattern;
 
-        let (family, parent, kind, direction, ductus, mut consonants, mut vowels) =
+        let (family, parent, drawn_kind, drawn_direction, ductus, mut consonants, mut vowels) =
             if let Some(parent_id) = donor.filter(|&p| p < self.scripts.len()) {
                 let p = &self.scripts[parent_id];
                 // A non-templatic language borrowing an abjad often adapts vowel letters (as Greek from Phoenician).
@@ -506,27 +577,44 @@ impl World {
                 )
             };
 
-        let pool: Vec<u8> = ductus
-            .pool_range()
-            .chain(0..BASE_PATHS.len())
+        let kind = forced_kind.unwrap_or(drawn_kind);
+        let direction = forced_direction.unwrap_or(drawn_direction);
+
+        let primary = ductus.pool_range();
+        let pool: Vec<u8> = primary
+            .clone()
+            .chain((0..BASE_PATHS.len()).filter(|i| !primary.contains(i)))
             .map(|i| i as u8)
             .collect();
-        let mut cursor = index(&mut rng, ductus.pool_range().len());
+        let mut cursor = index(&mut rng, primary.len());
+        let mut used: BTreeSet<u8> = consonants.values().copied().collect();
+        if kind != ScriptKind::Abugida {
+            used.extend(vowels.values().copied());
+        }
+        let next_glyph = |cursor: &mut usize, used: &mut BTreeSet<u8>| -> u8 {
+            for _ in 0..pool.len() {
+                let g = pool[*cursor % pool.len()];
+                *cursor += 1;
+                if used.insert(g) {
+                    return g;
+                }
+            }
+            let g = pool[*cursor % pool.len()];
+            *cursor += 1;
+            g
+        };
+
         for c in &cons {
-            consonants.entry(c.0).or_insert_with(|| {
-                let g = pool[cursor % pool.len()];
-                cursor += 1;
-                g
-            });
+            consonants
+                .entry(c.0)
+                .or_insert_with(|| next_glyph(&mut cursor, &mut used));
         }
         for (vi, v) in vows.iter().enumerate() {
             vowels.entry(v.0).or_insert_with(|| {
                 if kind == ScriptKind::Abugida {
                     (vi % MARK_PATHS.len()) as u8
                 } else {
-                    let g = pool[cursor % pool.len()];
-                    cursor += 1;
-                    g
+                    next_glyph(&mut cursor, &mut used)
                 }
             });
         }
@@ -538,7 +626,7 @@ impl World {
                     .or_else(|| vows.first().copied())
             })
             .flatten();
-        let carrier = pool[cursor % ductus.pool_range().len()];
+        let carrier = next_glyph(&mut cursor, &mut used);
         let script = Script {
             id,
             family,
@@ -583,23 +671,12 @@ impl World {
         let old_parent = self.varieties[variety].script;
         self.varieties[variety].script = None;
         let old_family = old_parent.map(|p| self.scripts[p].family);
-        let id = self.adopt_script_for(variety, Some(speaker), None);
+        let id = self.adopt_script_with(variety, Some(speaker), None, Some(kind), Some(direction));
         let script = &mut self.scripts[id];
         script.parent = old_parent;
         if let Some(fam) = old_family {
             script.family = fam;
         }
-        script.kind = kind;
-        script.direction = direction;
-        let (_, vows) = self.varieties[variety].inventory();
-        script.inherent_vowel = (kind == ScriptKind::Abugida)
-            .then(|| {
-                CATALOG
-                    .id_by_ipa("a")
-                    .filter(|a| vows.contains(a))
-                    .or_else(|| vows.first().copied())
-            })
-            .flatten();
         self.varieties[variety].written = Some(self.generation);
         Ok(id)
     }
@@ -662,5 +739,76 @@ impl World {
             clauses,
         });
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Action, Chronicle, LanguageDesign, MapSize, Naming, Sound};
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn glyph_catalog_has_distinct_entries_and_no_script_collisions() {
+        let unique_bases: BTreeSet<&str> = BASE_PATHS.iter().copied().collect();
+        assert_eq!(unique_bases.len(), BASE_PATHS.len());
+        assert_eq!(BASE_PATHS.len(), 96);
+        let unique_marks: BTreeSet<&str> = MARK_PATHS.iter().copied().collect();
+        assert_eq!(unique_marks.len(), MARK_PATHS.len());
+
+        let mut chronicle = Chronicle::new(21, MapSize::Small);
+        // Use a rich consonant/vowel inventory (22 consonants + 8 vowels) to stress glyph assignment.
+        let mut design = LanguageDesign::preset("familiar", 11).unwrap();
+        design.sounds = CATALOG
+            .consonants()
+            .take(22)
+            .map(|(id, _)| id)
+            .chain(CATALOG.vowels().take(8).map(|(id, _)| id))
+            .map(|id| Sound {
+                ipa: CATALOG.get(id).ipa().to_string(),
+                favoured: false,
+            })
+            .collect();
+        chronicle
+            .act(Action::Found {
+                naming: Naming::People,
+                design,
+                seed: 11,
+                power: 0.5,
+                openness: 0.5,
+                region: None,
+                livelihood: None,
+                ethos: None,
+            })
+            .unwrap();
+        let mut world = chronicle.latest().clone();
+
+        for kind in [
+            ScriptKind::Alphabet,
+            ScriptKind::Abjad,
+            ScriptKind::Abugida,
+            ScriptKind::Syllabary,
+        ] {
+            let sid = world.set_script(0, kind, ScriptDirection::Ltr).unwrap();
+            let s = &world.scripts[sid];
+            assert_eq!(s.kind, kind);
+            let mut seen: BTreeSet<u8> = BTreeSet::new();
+            for &g in s.consonants.values() {
+                assert!(seen.insert(g), "duplicate consonant glyph {g} for {kind:?}");
+            }
+            if kind != ScriptKind::Abugida {
+                for &g in s.vowels.values() {
+                    assert!(seen.insert(g), "duplicate vowel glyph {g} for {kind:?}");
+                }
+            } else {
+                let marks: BTreeSet<u8> = s.vowels.values().copied().collect();
+                assert_eq!(marks.len(), s.vowels.len(), "abugida vowel marks collided");
+            }
+            assert!(
+                seen.insert(s.carrier),
+                "carrier glyph {} collided with phoneme glyph for {kind:?}",
+                s.carrier
+            );
+        }
     }
 }
