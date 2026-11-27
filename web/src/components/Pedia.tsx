@@ -31,7 +31,7 @@ import { resolveMeanings } from "../quarry";
 import { causePhrase, CHRONICLE, CONTACT_NAME, countWord, ETHOS_AXES, ETHOS_POLES, EVENT_KIND, faithTeaching, FAITH_HOW, FAITH_NAME, FALL_NAME, howCame, howNamed, hue, landCardLabel, LEG_BY, LIVELIHOOD_NAME, otherNames, peopleLabel, peoplePhrases, RISE_NAME, SCHISM_CAUSE, seasonalPhrase, stateLabel, STRONG, temperament, TENET_NOUN, TERRAIN_NAME, unnamedName, weatherDeparture } from "../lore";
 import { cityLabel, continentLabel, waterLabel, weatherZoneLabel } from "../lore";
 import { filterHistory, findAnnal, individualAnnals, relatedMoments, searchText, subjectHistory, HISTORY_GROUPS, INITIAL_HISTORY, type HistoryView } from "../history";
-import { eraBirths, eras, isQuiet, languageEraChange, quietLine, quietRuns, quietSummary, speechLine, type Era, type EraYear } from "../eras";
+import { eraBirths, eras, isQuiet, languageEraChange, quietLine, quietRuns, quietSummary, spanSummary, speechLine, type Era, type EraYear } from "../eras";
 import { bond } from "../words";
 import type { InterventionKind, LawDraft } from "./ActionDialog";
 import { SettlementAccount } from "./SettlementDesk";
@@ -102,6 +102,8 @@ interface Context {
   /// The generation a run is writing toward, or null when the years are still.
   running?: number | null;
   onStopRun: () => void;
+  spanDigest?: { from: number; to: number } | null;
+  onDismissDigest?: () => void;
   canUndo: boolean;
   onUndo: () => void;
   onDialog: (kind: InterventionKind, community: number, draft?: LawDraft) => void;
@@ -226,6 +228,9 @@ export function Pedia({
   const sheetLeaves = liftedLeaf.closing ? lastSheet.current.leaves : leaves;
   const previousCard = liftedLeaf.closing && lastSheet.current.card !== cardKey;
   const deskDecisions = shown ? subjectDecisions(focus, context) : null;
+  const activeDigest = context.spanDigest && context.running == null && context.spanDigest.from < context.spanDigest.to && context.spanDigest.to <= context.overview.generation && context.onDismissDigest
+    ? <SpanDigest from={context.spanDigest.from} to={context.spanDigest.to} context={context} onDismiss={context.onDismissDigest} />
+    : null;
   const folio = useMemo<Folio>(() => ({ open: renderedLeaf, page, show, register, closing: liftedLeaf.closing, previousCard, remember }), [renderedLeaf, page, show, register, liftedLeaf.closing, previousCard, remember]);
   useLayoutEffect(() => {
     if (lastCard.current === cardKey) return;
@@ -311,6 +316,7 @@ export function Pedia({
               </li>
             ))}
           </ol>
+      {!visible ? activeDigest : null}
       <FolioContext.Provider value={folio}>
         <article className="card" key={cardKey}>
           <CardToolsContext.Provider value={!["world", "history", "event", "word"].includes(focus.kind) ? <div className="card-reading-tools">
@@ -374,6 +380,7 @@ export function Pedia({
                   ))}
                 </div>
               </header>
+              {activeDigest}
               <div className="folio-page card" data-switch={switchingLeaf || undefined} role="tabpanel" id={`${folioId}-page`} aria-labelledby={`${folioId}-${renderedLeaf}`} tabIndex={0} ref={setPage} onScroll={(e) => readingPositions.current.set(`${cardKey}:${renderedLeaf}`, e.currentTarget.scrollTop)} />
             </section>,
             folioHost,
@@ -381,6 +388,47 @@ export function Pedia({
         : null}
       {previousCard && page ? createPortal(<div className="folio-content">{lastContents.current}</div>, page) : null}
     </aside>
+  );
+}
+
+function SpanDigest({ from, to, context, onDismiss }: { from: number; to: number; context: Context; onDismiss: () => void }) {
+  const summary = useMemo(() => spanSummary(context.overview, from, to), [context.overview, from, to]);
+  const shown = summary.headlines.slice(-2);
+  const more = summary.headlines.length - shown.length;
+  return (
+    <section className="span-digest" aria-label={`Changes in ${summary.label}`}>
+      <div className="span-digest-head">
+        <strong>{summary.label}</strong>
+        <div className="span-digest-actions">
+          <button type="button" className="link" onClick={() => context.go({ kind: "history", generation: to })}>Chronicle</button>
+          <button type="button" className="icon span-digest-close" aria-label="Dismiss summary" title="Dismiss" onClick={onDismiss}>
+            <X size={13} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      {summary.speech ? <p className="span-digest-speech">{summary.speech}</p> : null}
+      {shown.length ? (
+        <ul className="span-digest-turns">
+          {shown.map((annal) => (
+            <li key={annal.id}>
+              <button type="button" className="link" onClick={() => context.go({ kind: "event", id: annal.id })}>{annal.generation * YEARS}</button>{" "}
+              <Told text={annal.text} names={annal.names} go={context.go} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {more > 0 ? (
+        <p className="span-digest-more">
+          <button type="button" className="link" onClick={() => context.go({ kind: "history", generation: summary.headlines[0].generation })}>
+            {more} earlier {more === 1 ? "turning point" : "turning points"} in this span
+          </button>
+        </p>
+      ) : !summary.speech && !shown.length ? (
+        <p className="span-digest-speech muted">
+          {summary.quietCount ? `${summary.quietCount} quieter ${summary.quietCount === 1 ? "entry" : "entries"} recorded.` : "No chronicle entries recorded."}
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -1356,7 +1404,7 @@ function WorldCard({ context }: { context: Context }) {
   return <>
     <CardHead icon={Globe} kind="A chart of" title={context.title ?? continent} />
     {writing === null ? <>
-      {overview.generation === 0 ? <p className="frontispiece-caption">Choose Run on the time bar to write the book.</p> : <div className="frontispiece-reading">
+      {overview.generation === 0 ? <p className="frontispiece-caption">Step to the next turning point or run an era on the time bar to begin the chronicle.</p> : <div className="frontispiece-reading">
         {overview.atTip ? <button type="button" className="primary" onClick={context.onBook}>Read the book</button> : null}
         <button type="button" className="link" onClick={() => context.go({ kind: "history" })}>Read the chronicle</button>
       </div>}

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { GrammarSketch, type ChapterContext } from "../web/src/components/LanguageChapter";
-import { quietLine, quietRuns, quietSummary, speechLine, type EraYear } from "../web/src/eras";
+import { quietLine, quietRuns, quietSummary, spanSummary, speechLine, type EraYear } from "../web/src/eras";
 import type { Annal, Overview, Variety } from "../web/src/model";
 
 const quiet = (kind: Annal["kind"], members: Annal[] = []) => ({
@@ -35,6 +35,30 @@ describe("an era's speech", () => {
   });
   test("says nothing when speech was quiet", () => {
     expect(speechLine([quiet("neighbours"), quiet("climate")], world)).toBeNull();
+  });
+});
+
+describe("a stepped span's digest", () => {
+  const entry = (generation: number, kind: Annal["kind"], variety: number | null = null) => ({
+    ...quiet(kind), id: `world:${generation}:${kind}`, generation, variety,
+  });
+  const world = {
+    varieties: [{ id: 0, name: "Tal", born: 0, parent: null }, { id: 1, name: "Iffi", born: 4, parent: 0 }],
+    annals: [entry(0, "found"), entry(2, "law", 0), entry(4, "rose"), entry(5, "spread")],
+  } as unknown as Overview;
+  test("summarises turning points and speech strictly after the starting generation", () => {
+    const span = spanSummary(world, 0, 5);
+    expect(span.label).toBe("Years 0–125");
+    expect(span.speech).toBe("In speech: Iffi arose; one sound change in Tal.");
+    expect(span.headlines.map((a) => a.kind)).toEqual(["rose"]);
+    expect(span.quietCount).toBe(2);
+  });
+  test("labels a single generation by its year and counts quiet entries", () => {
+    const step = spanSummary(world, 4, 5);
+    expect(step.label).toBe("Year 125");
+    expect(step.speech).toBeNull();
+    expect(step.headlines).toHaveLength(0);
+    expect(step.quietCount).toBe(1);
   });
 });
 

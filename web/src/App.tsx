@@ -795,7 +795,7 @@ export default function App() {
     push(destination);
     routeRef.current = destination;
     setRoute(destination);
-    setFirstRun(years);
+    setFirstRun(years > 0 ? years : null);
     try { setShelf(discardDraft(id)); }
     catch (failure) { setSaveError(`The world is saved, but its founding draft could not be cleared: ${message(failure)}.`); }
   }, [adopt]);

@@ -1071,6 +1071,9 @@
 }
 
 .founding-title-years {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
   margin: 0.4rem 0 0;
 }
 
@@ -1078,6 +1081,25 @@
   width: 6rem;
   margin-left: 0.3rem;
   text-align: center;
+}
+
+.founding-year-presets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem;
+}
+
+:root .founding-year-presets button {
+  padding: 0.18rem 0.5rem;
+  font-size: var(--dense-size);
+  font-variant-numeric: tabular-nums;
+}
+
+:root .founding-year-presets button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-mute);
+  color: var(--accent);
 }
 
 .shared-speech-note {

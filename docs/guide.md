@@ -19,16 +19,17 @@ through five steps over the chart:
    or neighbours with languages of their own.
 4. Shape their speech. Every sound preset previews this people's words.
    You can also supply roots and grammatical affixes of your own.
-5. Finish the title page and choose the year to write through. Tick
-   **Only the sound laws I write** to derive every language by your own
-   laws: the world then draws no sound law of its own and no tones arise.
-   Words are still coined, borrowed, and replaced. The choice is settled
-   once the years begin.
+5. Finish the title page and choose the year to write through, or open at
+   year 0. Tick **Only the sound laws I write** to derive every language
+   by your own laws: the world then draws no sound law of its own and no
+   tones arise. Words are still coined, borrowed, and replaced. The choice
+   is settled once the years begin.
 
-**Write the chronicle** runs the years to that date. An unfinished founding
-can be resumed from the chart room. To explore without founding, choose
-**Read a chronicle already written** to open a sample four thousand years
-along. Later visits resume the world left open.
+**Write the chronicle** runs the years to that date, and **Open at year 0**
+opens the workshop before any years pass. An unfinished founding can be
+resumed from the chart room. To explore without founding, choose **Read a
+chronicle already written** to open a sample four thousand years along.
+Later visits resume the world left open.
 
 ![Founding, with three kin peoples on the chart and sound presets previewing their words](images/setup.png)
 
@@ -123,7 +124,10 @@ lands. The cartouche in its top-left corner names the world, its telling,
 and the year. It opens the world's menu: other tellings, notes, the book,
 day or lamplight, and the way back to the chart room. Find and the map's
 layers sit top-right. A legend explains the ink. The chronicle's latest
-line appears over the map's foot, above the time bar and timeline.
+line appears over the map's foot, above the time bar and timeline. Step to
+the next turning point, advance 25 or 250 years, or open **Run…** to run
+to a chosen year or watch generation by generation. Wide card sections
+open beside the chart so the map stays in view while you read.
 
 The world is spherical. Choose **Globe** beside the map's navigation
 controls to turn the same world through its poles, then return to the

@@ -77,7 +77,7 @@ function exists(subject: Focus, overview: Overview, map: WorldMap): boolean {
   }
 }
 
-const nextRunYear = (latest: number) => Math.max(4000, Math.ceil((latest * YEARS + 1000) / 1000) * 1000);
+const nextRunYear = (latest: number) => Math.max(250, Math.ceil((latest * YEARS + 250) / 250) * 250);
 interface FortunesReading {
   name: string;
   steps: FortuneStep[];
@@ -327,6 +327,7 @@ export function Stage({
   };
   const returnTo = (index: number) => {
     halt();
+    setSpanDigest(null);
     setFolioFromCard(true);
     setInstantFolio(false);
     setCardMotion({ direction: "back", keyboard: keyboardActivation.current, ink: true });
@@ -366,6 +367,10 @@ export function Stage({
   // The primary run yields between chunks so the chart and Stop stay live.
   const [playing, setPlaying] = useState(false);
   const [running, setRunning] = useState<number | null>(null);
+  const [stopAtTurn, setStopAtTurn] = useState(false);
+  const [stepping, setStepping] = useState(false);
+  const runBeganAt = useRef<number | null>(null);
+  const [spanDigest, setSpanDigest] = useState<{ from: number; to: number } | null>(null);
   const [runYear, setRunYear] = useState(() => nextRunYear(latest));
   const [runError, setRunError] = useState<string | null>(null);
   const [continueYear, setContinueYear] = useState((latest > generation ? latest * YEARS : generation * YEARS + 500));
@@ -383,6 +388,17 @@ export function Stage({
   const paceRef = useRef(pace);
   paceRef.current = pace;
   const advancing = useRef(false);
+  const beginSpan = () => {
+    runBeganAt.current = generation;
+    setSpanDigest(null);
+  };
+  useEffect(() => { setSpanDigest(null); }, [overview.telling]);
+  useEffect(() => {
+    if (running !== null || playing || stepping || runBeganAt.current === null) return;
+    const from = runBeganAt.current;
+    runBeganAt.current = null;
+    if (generation > from) setSpanDigest({ from, to: generation });
+  }, [running, playing, stepping, generation]);
   const closeDecisions = (targetYear: number) => {
     afterLift.current = null; suspendedLeaf.current = null; comparing.current = false;
     setSettlement(null); onRunStart(targetYear); setRunError(null);
@@ -395,23 +411,33 @@ export function Stage({
   };
   const finishStudy = async (advance: () => Promise<boolean>) => {
     if (advancing.current || running !== null || playing) return;
+    beginSpan();
     closeDecisions((generation + 1) * YEARS);
-    advancing.current = true;
+    advancing.current = true; setStepping(true);
     try { await advance(); }
     catch (error) { setRunError(message(error)); }
-    finally { advancing.current = false; stop.current(); }
+    finally { advancing.current = false; setStepping(false); stop.current(); }
   };
   const startRun = (targetYear = runYear) => {
     if (!atPresent || playing || advancing.current || running !== null || !Number.isFinite(targetYear) || targetYear <= generation * YEARS) return;
     const end = Math.ceil(targetYear / YEARS);
-    closeDecisions(end * YEARS); setPlaying(false); setLeaf(null);
+    beginSpan();
+    closeDecisions(end * YEARS); setPlaying(false); setStopAtTurn(false);
     setRunYear(targetYear); setRunning(end);
+  };
+  const startNextTurn = () => {
+    if (!atPresent || playing || advancing.current || running !== null) return;
+    const end = generation + 40;
+    beginSpan();
+    closeDecisions(end * YEARS); setPlaying(false); setStopAtTurn(true);
+    setRunning(end);
   };
   const startStudy = () => {
     if (advancing.current) return;
-    closeDecisions((generation + 1) * YEARS); setRunning(null); setPlaying(true);
+    beginSpan();
+    closeDecisions((generation + 1) * YEARS); setStopAtTurn(false); setRunning(null); setPlaying(true);
   };
-  const halt = () => { setPlaying(false); setRunning(null); };
+  const halt = () => { setPlaying(false); setStopAtTurn(false); setRunning(null); };
   useEffect(() => { if (hidden) halt(); }, [hidden]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (running !== null || playing) return;
@@ -421,9 +447,12 @@ export function Stage({
     if (runOnOpen === null) return;
     onRunOpened();
     if (!atPresent || runOnOpen <= generation * YEARS) return;
-    onRunStart(Math.ceil(runOnOpen / YEARS) * YEARS);
+    const end = Math.ceil(runOnOpen / YEARS);
+    beginSpan();
+    onRunStart(end * YEARS);
+    setStopAtTurn(false);
     setRunYear(runOnOpen);
-    setRunning(Math.ceil(runOnOpen / YEARS));
+    setRunning(end);
   }, [runOnOpen]);
   useEffect(() => {
     if (running === null) return;
@@ -434,7 +463,7 @@ export function Stage({
     let chunk = 1;
     const advance = async () => {
       if (cancelled) return;
-      const amount = Math.min(chunk, running - current);
+      const amount = stopAtTurn ? 1 : Math.min(chunk, running - current);
       const before = performance.now();
       let advanced: boolean;
       // The app commits the new year before this resolves, so the next chunk
@@ -444,17 +473,17 @@ export function Stage({
       catch (error) {
         pending = false; advancing.current = false;
         if (cancelled) stop.current();
-        else { setRunError(message(error)); setRunning(null); }
+        else { setRunError(message(error)); setStopAtTurn(false); setRunning(null); }
         return;
       }
       pending = false; advancing.current = false;
       if (cancelled) { stop.current(); return; }
-      if (!advanced) { setRunning(null); return; }
+      if (!advanced) { setStopAtTurn(false); setRunning(null); return; }
       current += amount;
       // The years pass on the engine's thread, so the page stays live; size
       // chunks so the chart is redrawn every sixty milliseconds or so.
       chunk = Math.max(1, Math.min(16, Math.round(amount * 60 / Math.max(1, performance.now() - before))));
-      if (current >= running) setRunning(null);
+      if (current >= running) { setStopAtTurn(false); setRunning(null); }
       else frame = requestAnimationFrame(() => void advance());
     };
     frame = requestAnimationFrame(() => void advance());
@@ -480,7 +509,7 @@ export function Stage({
     setTrail(valid.map((visit) => destination(visit.subject)));
   }, [generation]);
   const scrub = async (g: number, subject: Focus = focus.kind === "event" ? { kind: "world" } : focus) => {
-    halt(); setSettlement(null);
+    halt(); setSpanDigest(null); setSettlement(null);
     const point = await onScrub(g);
     if (point && (point.action !== overview.point.action || point.offset !== overview.point.offset || JSON.stringify(subject) !== JSON.stringify(focus))) {
       leavesByCard.current.set(JSON.stringify(focus), leaf);
@@ -569,13 +598,17 @@ export function Stage({
   );
   // Something worth stopping for stops the years and opens its card.
   useEffect(() => {
-    if (!playing) return;
+    if (!playing && !stopAtTurn) return;
+    const rule: PauseOn = pauseOn === "nothing" && stopAtTurn ? "peoples" : pauseOn;
     const stopper = followed
       ? individualAnnals(fresh).find((a) => concerns(a, followed.subject, overview, map))
-      : fresh.find((a) => stops(pauseOn, a));
+      : fresh.find((a) => stops(rule, a));
     if (stopper) {
+      const keepLeaf = stopAtTurn && leaf !== null;
       setPlaying(false);
-      go({ kind: "event", id: stopper.id });
+      setStopAtTurn(false);
+      setRunning(null);
+      if (!keepLeaf) go({ kind: "event", id: stopper.id });
     }
     // Only a new year can bring something to stop for.
   }, [fresh]);
@@ -1020,7 +1053,9 @@ export function Stage({
         title={title}
         onBook={() => { halt(); onBook(); }}
         running={running}
-        onStopRun={() => flushSync(() => setRunning(null))}
+        onStopRun={() => flushSync(() => { setStopAtTurn(false); setRunning(null); })}
+        spanDigest={spanDigest}
+        onDismissDigest={() => setSpanDigest(null)}
         map={map}
         words={words}
         go={go}
@@ -1069,12 +1104,14 @@ export function Stage({
           <button type="button" className="link" disabled={!atPresent} onClick={() => startRun(interruptedRun.target)}>Continue to year {interruptedRun.target}</button>{" "}
           <button type="button" className="link" onClick={onDismissRun}>Dismiss</button>
         </p> : null}
-        <form className="run-control" onSubmit={(e) => { e.preventDefault(); startRun(); }}>
-          {running !== null ? <button type="button" className="primary play" onClick={(event) => { event.preventDefault(); flushSync(() => setRunning(null)); }}><Square size={14} aria-hidden="true" /> Stop</button>
+        <div className="run-control">
+          {running !== null ? <button type="button" className="primary play" onClick={() => flushSync(() => { setStopAtTurn(false); setRunning(null); })}><Square size={14} aria-hidden="true" /> Stop</button>
             : playing ? <button type="button" className="primary play" onClick={() => flushSync(() => setPlaying(false))}><Pause size={15} aria-hidden="true" /> Playing · Pause</button>
-            : <button type="submit" className="primary play" disabled={!atPresent || !Number.isFinite(runYear) || runYear <= generation * YEARS}><Play size={15} aria-hidden="true" /> Run</button>}
-          {!playing && atPresent ? <label>to year <input aria-label="Run to year" type="number" min={(generation + 1) * YEARS} step={YEARS} value={Number.isNaN(runYear) ? "" : runYear} disabled={running !== null}
-            onChange={(e) => setRunYear(e.currentTarget.valueAsNumber)} /></label> : null}
+            : atPresent ? <>
+              <button type="button" className="primary play" disabled={stepping} title="Advance to the next turning point" onClick={startNextTurn}><SkipForward size={15} aria-hidden="true" /> Turning point</button>
+              <button type="button" className="step-stride" disabled={stepping} title={`Step ${YEARS} years`} onClick={() => void finishStudy(onTick)}>+{YEARS}y</button>
+              <button type="button" className="step-stride step-era" disabled={stepping} title="Run 250 years" onClick={() => startRun((generation + 10) * YEARS)}>+250y</button>
+            </> : null}
           {!atPresent ? <Popover key={`${overview.telling}:${overview.point.action}:${overview.point.offset}`} label="Continue in another telling" role="dialog" side="top" align="start"
             onOpenChange={(open) => { if (open) setContinueYear(latest > generation ? latest * YEARS : generation * YEARS + 500); }}
             trigger={(props) => <button type="button" className="continue-telling-open" disabled={continuing} {...props}>Continue in another telling</button>}>
@@ -1088,21 +1125,31 @@ export function Stage({
               <p className="small muted">{Number.isFinite(continueYear) && continueYear > generation * YEARS ? `${(Math.ceil(continueYear / YEARS) - generation) * YEARS} years to write in the new telling.` : "Choose a year after this reading point."}</p>
               <button type="button" className="primary" disabled={!Number.isFinite(continueYear) || continueYear <= generation * YEARS}
                 onClick={() => {
-                  close(); halt(); setContinuing(true);
+                  close(); halt(); setSpanDigest(null); setContinuing(true);
                   void onContinueTelling(continueYear).finally(() => setContinuing(false));
                 }}>Continue and run</button>
             </div>}
           </Popover> : null}
-        </form>
-        <Popover label="Study the years" role="dialog" side="top" align="start"
-          trigger={(props) => <button type="button" className="study-open" disabled={running !== null} {...props}>Study <ChevronDown size={13} aria-hidden="true" /></button>}>
+        </div>
+        <Popover label="Run or watch the years" role="dialog" side="top" align="start"
+          trigger={(props) => <button type="button" className="study-open" disabled={running !== null || stepping} {...props}>Run… <ChevronDown size={13} aria-hidden="true" /></button>}>
           {(close) => <div className="pace-menu study-drawer">
+            <form className="run-to-form" onSubmit={(e) => { e.preventDefault(); close(); startRun(); }}>
+              <label>To year <input aria-label="Run to year" type="number" min={(generation + 1) * YEARS} step={YEARS} value={Number.isNaN(runYear) ? "" : runYear} disabled={!atPresent}
+                onChange={(e) => setRunYear(e.currentTarget.valueAsNumber)} /></label>
+              <button type="submit" className="primary" disabled={!atPresent || !Number.isFinite(runYear) || runYear <= generation * YEARS}>Run</button>
+            </form>
+            <div className="horizon-chips" role="group" aria-label="Era horizons">
+              {[250, 500, 1000].map((span) => (
+                <button key={span} type="button" disabled={!atPresent} onClick={() => { close(); startRun(generation * YEARS + span); }}>+{span.toLocaleString()}y</button>
+              ))}
+              {generation * YEARS < 4000 ? <button type="button" disabled={!atPresent} onClick={() => { close(); startRun(4000); }}>Year 4,000</button> : null}
+            </div>
             <div className="study-actions">
               <button type="button" disabled={!atPresent} onClick={() => { close(); if (playing) setPlaying(false); else startStudy(); }}>
-                {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}{playing ? "Pause" : "Play"}
+                {playing ? <Pause size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}{playing ? "Pause" : "Watch generation by generation"}
               </button>
-              <button type="button" disabled={playing} onClick={() => { close(); void finishStudy(onTick); }}><StepForward size={15} aria-hidden="true" /> Step {YEARS} years</button>
-              <button type="button" disabled={playing} onClick={() => { close(); void finishStudy(onNextEvent); }}><SkipForward size={15} aria-hidden="true" /> Until something happens</button>
+              <button type="button" disabled={!atPresent || playing} onClick={() => { close(); void finishStudy(onNextEvent); }}><StepForward size={15} aria-hidden="true" /> Next chronicle entry</button>
             </div>
             <fieldset><legend>Pace</legend>{PACES.map(([value, name]) => <label key={value}><input type="radio" name="pace" checked={pace === value} onChange={() => setPace(value)} /> {name}</label>)}</fieldset>
             <fieldset><legend>Pause on</legend>{PAUSE_ON.map(([value, name]) => <label key={value}><input type="radio" name="pause" checked={pauseOn === value} onChange={() => setPauseOn(value)} /> {name}</label>)}</fieldset>
@@ -1122,7 +1169,7 @@ export function Stage({
           {(close) => <div className="strike-confirm">
             <p>{undoDestination?.label}</p>
             <p className="small muted">Your telling is kept; you can return to the present.</p>
-            <button type="button" onClick={() => { close(); onUndo(); }}>Return</button>
+            <button type="button" onClick={() => { close(); setSpanDigest(null); onUndo(); }}>Return</button>
           </div>}
         </Popover>
       </footer>

@@ -25,8 +25,8 @@ import "./founding.css";
 const MOST_PEOPLES = 12;
 /// Where an author's "somewhat" and "strongly" put a leaning.
 const LEANING = [0.35, 0.7];
-/// The chronicle's default length, in years.
-const DEFAULT_YEARS = 4000;
+/// The chronicle's default first span, in years.
+const DEFAULT_YEARS = 250;
 /// Words a voice card shows, by the preview's gloss.
 const VOICE_WORDS = ["water", "fire", "sun", "night"];
 const WORLD_SIZES: Record<MapSize, string> = { small: "small", medium: "middling", large: "wide", vast: "vast" };
@@ -845,7 +845,7 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
 
   const stepIndex = STEPS.findIndex((s) => s.id === step);
   const reachable = (id: Step) => id === "world" || (chartReady && (id === "homeland" || (id === "peoples" ? (inspected !== null || founders.length > 0) : founders.length > 0)));
-  const canBegin = !!engine.current && currentBuild && chartReady && founders.length > 0 && Number.isFinite(years) && years >= YEARS;
+  const canBegin = !!engine.current && currentBuild && chartReady && founders.length > 0 && Number.isFinite(years) && years >= 0 && years % YEARS === 0;
   const go = (next: Step) => {
     if (!reachable(next)) return;
     setMoving(null); setAdding(false); setMoveNotice(null);
@@ -1138,8 +1138,17 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
           {i === 0 ? "" : i < residents.length - 1 ? ", " : residents.length > 2 ? ", and " : " and "}the <b>{nameOf(c.id)}</b>
         </span>)} in {landTitle(region)}
       </span>)}.</p>
-      <p className="founding-title-years"><label>Their chronicle runs to year <input type="number" aria-label="Years to write" min={YEARS} step={YEARS} value={Number.isNaN(years) ? "" : years}
-        onChange={(event) => setYears(event.currentTarget.valueAsNumber)} /></label></p>
+      <div className="founding-title-years">
+        <label>{years === 0 ? "Open at year" : "Their chronicle runs to year"} <input type="number" aria-label="Years to write" min={0} step={YEARS} value={Number.isNaN(years) ? "" : years}
+          onChange={(event) => setYears(event.currentTarget.valueAsNumber)} /></label>
+        <div className="founding-year-presets" role="group" aria-label="Starting span">
+          {[0, 250, 500, 1000, 4000].map((span) => (
+            <button key={span} type="button" aria-pressed={years === span} onClick={() => setYears(span)}>
+              {span === 0 ? "Year 0" : `${span.toLocaleString()}y`}
+            </button>
+          ))}
+        </div>
+      </div>
       <label className="check founding-own-laws">
         <input type="checkbox" checked={ownLaws} onChange={(event) => setOwnLaws(event.currentTarget.checked)} />
         <span>Only the sound laws I write. <small>The world draws no <Explained term="sound law">sound law</Explained> of its own and no tones arise, so each language changes its sounds by your laws alone. Words are still coined, borrowed, and replaced, and this cannot be changed once the years begin.</small></span>
@@ -1217,7 +1226,7 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
           ? <><strong>Year 0.</strong> {founders.length} {founders.length === 1 ? "people" : "peoples"}; their chronicle is yet to be written.</>
           : "A world before its first peoples."}</span>
         {step === "title"
-          ? <button type="button" className="primary begin" disabled={!canBegin} onClick={begin}><Feather size={18} aria-hidden="true" /> Write the chronicle</button>
+          ? <button type="button" className="primary begin" disabled={!canBegin} onClick={begin}><Feather size={18} aria-hidden="true" /> {years === 0 ? "Open at year 0" : "Write the chronicle"}</button>
           : <button type="button" className="primary founding-next" disabled={!reachable(STEPS[stepIndex + 1].id)} onClick={() => go(STEPS[stepIndex + 1].id)}>
             {STEPS[stepIndex].next} <ArrowRight size={16} aria-hidden="true" /></button>}
       </footer>

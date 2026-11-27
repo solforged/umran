@@ -247,3 +247,27 @@ export function quietLine(year: EraYear, overview: Overview, lead: string = CHRO
   }
   return `${lead}: ${parts.join("; ")}.`;
 }
+
+export interface SpanSummary {
+  label: string;
+  speech: string | null;
+  headlines: Annal[];
+  quietCount: number;
+}
+
+/// Summarises what changed across `(from, to]` after a step or era run.
+export function spanSummary(overview: Overview, from: number, to: number): SpanSummary {
+  const annals = overview.annals.filter((a) => a.generation > from && a.generation <= to);
+  const born = overview.varieties
+    .filter((v) => v.born > from && v.born <= to && (v.born > 0 || v.parent !== null))
+    .map((v) => v.id);
+  const headlines = annals.filter((a) => !isQuiet(a, overview.annals));
+  const quiet = annals.filter((a) => isQuiet(a, overview.annals));
+  const quietCount = quiet.reduce((sum, a) => sum + (a.members.length || 1), 0);
+  return {
+    label: to === from + 1 ? `Year ${to * YEARS}` : `Years ${from * YEARS}–${to * YEARS}`,
+    speech: speechLine(annals, overview, born),
+    headlines,
+    quietCount,
+  };
+}
