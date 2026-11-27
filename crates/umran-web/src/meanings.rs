@@ -34,6 +34,8 @@ struct WordCheck {
     detail: Option<String>,
     suggestions: Vec<String>,
     spelled: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ipa: Option<String>,
     current: Option<CurrentWord>,
 }
 
@@ -128,6 +130,7 @@ impl Bench {
             detail: None,
             suggestions: Vec::new(),
             spelled: None,
+            ipa: None,
             current: None,
         };
         if let Some(speech) = world.varieties.get(variety) {
@@ -139,6 +142,22 @@ impl Bench {
                     form: word.form.ipa_stressed(speech.stress()),
                     spelled: speech.spell(&word.form),
                 });
+        }
+        if ipa.trim_start().starts_with('{') {
+            let build: umran_sim::WordBuild =
+                serde_json::from_str(ipa).map_err(|e| e.to_string())?;
+            match world.preview_word_build(variety, concept, &build) {
+                Ok((_, form, _, _)) => {
+                    let speech = &world.varieties[variety];
+                    check.spelled = Some(speech.spell(&form));
+                    check.ipa = Some(form.ipa_stressed(speech.stress()));
+                }
+                Err(reason) => {
+                    check.status = "build-error";
+                    check.detail = Some(reason);
+                }
+            }
+            return to_json(&check);
         }
         match world.check_word(variety, &root) {
             Ok((_, form)) => check.spelled = Some(world.varieties[variety].spell(&form)),

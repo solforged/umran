@@ -497,6 +497,82 @@ impl Params {
     }
 }
 
+/// How much of a world's history and language change runs on its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SimMode {
+    /// Peoples, states, contacts, and languages all evolve on their own.
+    #[default]
+    Full,
+    /// Peoples and contacts evolve, while sound laws come from the author alone.
+    OwnLaws,
+    /// Society and borders stay still unless the author acts; speech evolves.
+    Guided,
+    /// Zero-drift conlanger studio: neither society nor speech changes unbidden.
+    Studio,
+}
+
+impl SimMode {
+    pub fn params(self) -> Params {
+        match self {
+            Self::Full => Params::default(),
+            Self::OwnLaws => Params {
+                sound_change_rate: 0.0,
+                tone_rate: 0.0,
+                ..Params::default()
+            },
+            Self::Guided => Params {
+                growth_rate: 0.0,
+                fission_rate: 0.0,
+                spread_rate: 0.0,
+                hardship_rate: 0.0,
+                adoption_rate: 0.0,
+                merge_rate: 0.0,
+                contact_turnover: 0.0,
+                neighbour_rate: 0.0,
+                trade_rate: 0.0,
+                conquest_rate: 0.0,
+                state_rate: 0.0,
+                collapse_rate: 0.0,
+                migration_rate: 0.0,
+                craft_rate: 0.0,
+                religion_rate: 0.0,
+                conversion_rate: 0.0,
+                schism_rate: 0.0,
+                climate_enabled: false,
+                seasons_enabled: false,
+                ..Params::default()
+            },
+            Self::Studio => Params {
+                sound_change_rate: 0.0,
+                innovation_rate: 0.0,
+                loan_rate: 0.0,
+                ..Params::static_society()
+            },
+        }
+    }
+
+    pub fn of(params: &Params) -> Self {
+        match (params.growth_rate == 0.0, params.sound_change_rate == 0.0) {
+            (false, false) => Self::Full,
+            (false, true) => Self::OwnLaws,
+            (true, false) => Self::Guided,
+            (true, true) => Self::Studio,
+        }
+    }
+}
+
+/// An authored ecological or demographic shock on a settled land.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ShockKind {
+    Famine,
+    Plague,
+    Drought,
+    HardWinter,
+    Flood,
+}
+
 /// A physical journey, measured in equivalent plain kilometres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Journey {
@@ -2067,6 +2143,141 @@ impl World {
                 "these peoples cannot sustain {kind:?} contact within physical reach"
             ))
         }
+    }
+
+    /// Whether `rulers` can conquer `ruled` directly, independent of prestige.
+    pub fn can_conquer(&self, rulers: usize, ruled: usize) -> Result<(), String> {
+        if rulers == ruled {
+            return Err("a people cannot conquer itself".into());
+        }
+        if !self.communities.get(rulers).is_some_and(Community::living)
+            || !self.communities.get(ruled).is_some_and(Community::living)
+        {
+            return Err("only living peoples can conquer or be conquered".into());
+        }
+        if self.rules_over(rulers, ruled) {
+            return Err(format!(
+                "the {} already rule the {}",
+                self.community_name(rulers),
+                self.community_name(ruled)
+            ));
+        }
+        if !self.can_rule(rulers, ruled) {
+            return Err(format!(
+                "the {} cannot reach the {} to rule them",
+                self.community_name(rulers),
+                self.community_name(ruled)
+            ));
+        }
+        Ok(())
+    }
+
+    /// Directed conquest: `rulers` subjugate `ruled`, raising or taking a realm.
+    pub fn conquer(&mut self, rulers: usize, ruled: usize, intensity: f32) -> Result<(), String> {
+        self.can_conquer(rulers, ruled)?;
+        let cause = self.holy_war_cause(rulers, ruled);
+        let event = self.record_response(
+            WorldEvent::Conquered {
+                ruler: rulers,
+                ruled,
+            },
+            cause,
+        );
+        self.subject(
+            rulers,
+            ruled,
+            intensity.clamp(0.1, 1.0).max(CONQUEST_INTENSITY),
+            event,
+        );
+        self.reconcile_contacts();
+        Ok(())
+    }
+
+    /// Ends the active contact between `a` and `b`, throwing off rule if ruled.
+    pub fn part_between(&mut self, a: usize, b: usize) -> Result<ContactKind, String> {
+        let contact = self
+            .contacts
+            .iter()
+            .copied()
+            .find(|k| pair(k.a, k.b) == pair(a, b))
+            .ok_or_else(|| "these peoples have no active contact to end".to_string())?;
+        let kind = contact.kind;
+        self.part_contact(contact);
+        if kind == ContactKind::Rule {
+            self.reconcile_contacts();
+        }
+        Ok(kind)
+    }
+
+    /// Strikes `region` with an ecological or demographic shock.
+    pub fn strike_shock(&mut self, region: usize, shock: ShockKind) -> Result<(), String> {
+        if !self
+            .map
+            .regions
+            .get(region)
+            .is_some_and(|r| r.terrain.is_land())
+        {
+            return Err(format!("region {region} is not land"));
+        }
+        let spatial = self.spatial();
+        if spatial.dwellers[region].is_empty() {
+            return Err("no living people holds that land".into());
+        }
+        match shock {
+            ShockKind::Famine | ShockKind::Plague => {
+                let kind = match shock {
+                    ShockKind::Famine => Hardship::Famine,
+                    _ => Hardship::Plague,
+                };
+                let share = 0.35;
+                for &(c, _) in &spatial.dwellers[region] {
+                    let lost = self
+                        .presence_iter(c)
+                        .find(|&(land, _)| land == region)
+                        .map_or(0.0, |(_, p)| p)
+                        * share;
+                    if lost > 0.0 {
+                        let (fed, crowd) = self.fed_and_crowd(c, &spatial.occupied);
+                        self.hardship_ethos(c, crowd >= fed * 0.9);
+                    }
+                    self.communities[c].size = (self.communities[c].size - lost).max(1.0);
+                }
+                self.record_event(WorldEvent::HardTimes {
+                    region,
+                    kind,
+                    share,
+                });
+            }
+            ShockKind::Drought => {
+                self.strike_hazard(region, crate::seasons::SeasonalHazard::Drought)
+            }
+            ShockKind::HardWinter => {
+                self.strike_hazard(region, crate::seasons::SeasonalHazard::HardWinter)
+            }
+            ShockKind::Flood => self.strike_hazard(region, crate::seasons::SeasonalHazard::Flood),
+        }
+        Ok(())
+    }
+
+    /// Reforms a written language's spelling to fit its current pronunciation.
+    pub fn respell(&mut self, variety: usize) -> Result<(), String> {
+        if !self
+            .communities
+            .iter()
+            .any(|c| c.living() && c.variety == variety)
+        {
+            return Err(format!("language {variety} has no living speakers"));
+        }
+        if self.varieties[variety].written.is_none() {
+            return Err(format!(
+                "{} is not written yet",
+                self.language_title(variety)
+            ));
+        }
+        self.varieties[variety].written = Some(self.generation);
+        self.events
+            .push((self.generation, WorldEvent::Respelled { variety }));
+        Ok(())
     }
 
     /// Brings `a` and `b` into contact, as an event of the world's history.

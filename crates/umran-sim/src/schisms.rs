@@ -6,13 +6,13 @@ use crate::names::{MAX_PEOPLE_NAME, Name, Naming, clipped, given_name};
 use crate::rng::{index, key, stream, weighted_index};
 use crate::world::{ContactKind, World, WorldEvent};
 use rand::Rng;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 const SCHISM_QUIET: u32 = 12;
 const MAX_DESCENDANTS: usize = 6;
 const REFORM_SHARING: f32 = 0.55;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SchismCause {
     Distance,

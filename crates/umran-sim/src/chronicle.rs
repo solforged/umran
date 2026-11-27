@@ -65,7 +65,10 @@ use std::collections::BTreeMap;
 /// meanings and give a language a word of their own.
 /// Revision 67 adds head and land to the built-in meanings and passes root
 /// skeletons through purist, speaker, and place-name derivations.
-pub const ENGINE_REVISION: u32 = 67;
+/// Revision 68 adds directed conquest, contact parting, state collapse and
+/// standardization, conversion and schism, ecological shocks, spelling reform,
+/// simulation pace modes, and morphological or borrowed word authoring.
+pub const ENGINE_REVISION: u32 = 68;
 /// Revision 33 replaces flat geography and its region identities with a sphere.
 /// Earlier region-targeted actions cannot be replayed on the spherical mesh.
 pub const SPHERICAL_GEOGRAPHY_REVISION: u32 = 33;
@@ -167,6 +170,44 @@ pub enum Action {
         variety: usize,
         concept: String,
         ipa: String,
+    },
+    Conquer {
+        rulers: usize,
+        ruled: usize,
+        intensity: f32,
+    },
+    Part {
+        a: usize,
+        b: usize,
+    },
+    Collapse {
+        rulers: usize,
+    },
+    Standard {
+        rulers: usize,
+    },
+    Convert {
+        community: usize,
+        from: usize,
+    },
+    Schism {
+        community: usize,
+        cause: crate::SchismCause,
+    },
+    Shock {
+        region: usize,
+        shock: crate::ShockKind,
+    },
+    Respell {
+        variety: usize,
+    },
+    Pace {
+        mode: crate::SimMode,
+    },
+    BuildWord {
+        variety: usize,
+        concept: String,
+        build: crate::WordBuild,
     },
 }
 
@@ -318,18 +359,41 @@ impl Action {
         match &mut action {
             Action::Settle { choice } => choice.community = people(choice.community)?,
             Action::FoundRelated { source, .. } => *source = people(*source)?,
-            Action::Connect { a, b, .. } => (*a, *b) = (people(*a)?, people(*b)?),
+            Action::Connect { a, b, .. } | Action::Part { a, b } => {
+                (*a, *b) = (people(*a)?, people(*b)?);
+            }
+            Action::Conquer { rulers, ruled, .. } => {
+                (*rulers, *ruled) = (people(*rulers)?, people(*ruled)?);
+            }
+            Action::Convert { community, from } => {
+                (*community, *from) = (people(*community)?, people(*from)?);
+            }
             Action::Shift { community, toward } => {
                 (*community, *toward) = (people(*community)?, people(*toward)?);
             }
             Action::State { community, .. }
             | Action::Religion { community }
             | Action::Craft { community, .. }
-            | Action::Temper { community, .. } => *community = people(*community)?,
+            | Action::Temper { community, .. }
+            | Action::Schism { community, .. } => *community = people(*community)?,
+            Action::Collapse { rulers } | Action::Standard { rulers } => {
+                *rulers = people(*rulers)?;
+            }
             Action::Law { variety, .. }
             | Action::Authored { variety, .. }
-            | Action::Word { variety, .. } => *variety = tongue(*variety)?,
-            Action::Found { .. } | Action::Run { .. } | Action::Meaning { .. } => {}
+            | Action::Word { variety, .. }
+            | Action::Respell { variety } => *variety = tongue(*variety)?,
+            Action::BuildWord { variety, build, .. } => {
+                *variety = tongue(*variety)?;
+                if let crate::WordBuild::Loan { from, .. } = build {
+                    *from = tongue(*from)?;
+                }
+            }
+            Action::Found { .. }
+            | Action::Run { .. }
+            | Action::Meaning { .. }
+            | Action::Shock { .. }
+            | Action::Pace { .. } => {}
         }
         Some(action)
     }
@@ -1279,6 +1343,95 @@ fn apply(world: &mut World, action: &Action, index: usize) -> Result<(), String>
                 crate::meanings::WordError::Dead => "dead".into(),
             })?;
         }
+        Action::Conquer {
+            rulers,
+            ruled,
+            intensity,
+        } => {
+            community(world, *rulers)?;
+            community(world, *ruled)?;
+            world.conquer(*rulers, *ruled, *intensity)?;
+        }
+        Action::Part { a, b } => {
+            community(world, *a)?;
+            community(world, *b)?;
+            world.part_between(*a, *b)?;
+        }
+        Action::Collapse { rulers } => {
+            community(world, *rulers)?;
+            let state = world.rules(*rulers).ok_or_else(|| {
+                format!(
+                    "the {} rule no standing state",
+                    world.community_name(*rulers)
+                )
+            })?;
+            world.fall(state, crate::Fall::Collapsed);
+            world.reconcile_contacts();
+        }
+        Action::Standard { rulers } => {
+            community(world, *rulers)?;
+            let state = world.rules(*rulers).ok_or_else(|| {
+                format!(
+                    "the {} rule no standing state",
+                    world.community_name(*rulers)
+                )
+            })?;
+            if world.states[state].standard.is_some() {
+                return Err(format!(
+                    "{} already has a standard language",
+                    world.states[state].name.meaning
+                ));
+            }
+            world.adopt_standard(state);
+        }
+        Action::Convert { community: c, from } => {
+            community(world, *c)?;
+            let religion = world
+                .communities
+                .get(*from)
+                .and_then(|donor| donor.faith)
+                .ok_or_else(|| "that people holds no founded faith to teach".to_string())?;
+            if world.communities[*c].faith == Some(religion) {
+                return Err(format!(
+                    "the {} already follow {}",
+                    world.community_name(*c),
+                    world.faith_name(religion)
+                ));
+            }
+            let teacher = world.communities[*from].living().then_some(*from);
+            world.convert(*c, religion, teacher);
+        }
+        Action::Schism {
+            community: c,
+            cause,
+        } => {
+            community(world, *c)?;
+            if world.communities[*c].faith.is_none() {
+                return Err(format!(
+                    "the {} follow no founded faith to divide",
+                    world.community_name(*c)
+                ));
+            }
+            world
+                .schism(*c, *cause)
+                .ok_or_else(|| "that schism cannot open under these conditions".to_string())?;
+        }
+        Action::Shock { region, shock } => {
+            world.strike_shock(*region, *shock)?;
+        }
+        Action::Respell { variety } => {
+            world.respell(*variety)?;
+        }
+        Action::Pace { mode } => {
+            world.params = mode.params();
+        }
+        Action::BuildWord {
+            variety,
+            concept,
+            build,
+        } => {
+            world.build_word(*variety, concept, build)?;
+        }
     }
     if !matches!(action, Action::Run { .. }) {
         world.decisions.push(crate::world::Decision {
@@ -1292,7 +1445,7 @@ fn apply(world: &mut World, action: &Action, index: usize) -> Result<(), String>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Pole, TemperCause, WorldEvent};
+    use crate::{Pole, SchismCause, ShockKind, SimMode, TemperCause, WordBuild, WorldEvent};
 
     fn found(name: &str, preset: &str) -> Action {
         Action::Found {
@@ -2859,5 +3012,148 @@ mod tests {
         assert_eq!(c.latest().decisions, original);
         c.restore(branch).unwrap();
         assert_eq!(c.latest().decisions, branch_decisions);
+    }
+
+    #[test]
+    fn historical_what_ifs_pace_modes_and_word_builds_replay_and_retell() {
+        let mut c = Chronicle::new(42, MapSize::Small);
+        c.act(Action::Pace {
+            mode: SimMode::Studio,
+        })
+        .unwrap();
+        assert_eq!(SimMode::of(&c.latest().params), SimMode::Studio);
+
+        // Found two neighbouring peoples so even a low-prestige people can conquer.
+        let land_a = c
+            .latest()
+            .map
+            .regions
+            .iter()
+            .position(|r| {
+                r.terrain.is_land()
+                    && r.neighbours
+                        .iter()
+                        .any(|&n| c.latest().map.regions[n].terrain.is_land())
+            })
+            .unwrap();
+        let land_b = *c.latest().map.regions[land_a]
+            .neighbours
+            .iter()
+            .find(|&&n| c.latest().map.regions[n].terrain.is_land())
+            .unwrap();
+        let mut a = found("Settled", "familiar");
+        if let Action::Found {
+            region,
+            power,
+            livelihood,
+            ..
+        } = &mut a
+        {
+            *region = Some(land_a);
+            *power = 0.9;
+            *livelihood = Some(Livelihood::Farming);
+        }
+        let mut b = found("Riders", "steppe");
+        if let Action::Found {
+            region,
+            power,
+            livelihood,
+            ..
+        } = &mut b
+        {
+            *region = Some(land_b);
+            *power = 0.25;
+            *livelihood = Some(Livelihood::Herding);
+        }
+        c.act(a).unwrap();
+        c.act(b).unwrap();
+        c.act(Action::Craft {
+            community: 0,
+            craft: Craft::Writing,
+        })
+        .unwrap();
+        c.act(Action::State {
+            community: 0,
+            capital: Some(land_a),
+        })
+        .unwrap();
+        c.act(Action::Standard { rulers: 0 }).unwrap();
+        assert!(c.latest().states[0].standard.is_some());
+
+        // Directed conquest: lower-prestige riders (1) conquer higher-prestige farmers (0).
+        assert!(c.latest().communities[1].prestige < c.latest().communities[0].prestige);
+        c.act(Action::Conquer {
+            rulers: 1,
+            ruled: 0,
+            intensity: 0.7,
+        })
+        .unwrap();
+        assert!(
+            c.latest()
+                .contacts
+                .iter()
+                .any(|k| { k.kind == ContactKind::Rule && k.a == 1 && k.b == 0 })
+        );
+
+        // Parting ends rule; collapse of state 0 fell on conquest, so state 1 now rules and can collapse.
+        c.act(Action::Part { a: 0, b: 1 }).unwrap();
+        assert!(
+            !c.latest()
+                .contacts
+                .iter()
+                .any(|k| k.kind == ContactKind::Rule)
+        );
+        if c.latest().rules(1).is_some() {
+            c.act(Action::Collapse { rulers: 1 }).unwrap();
+            assert!(c.latest().rules(1).is_none());
+        }
+
+        // Faith, conversion, schism, shock, spelling reform, and word building.
+        c.act(Action::Religion { community: 0 }).unwrap();
+        c.act(Action::Convert {
+            community: 1,
+            from: 0,
+        })
+        .unwrap();
+        assert_eq!(c.latest().communities[1].faith, Some(0));
+        c.act(Action::Schism {
+            community: 1,
+            cause: SchismCause::Reform,
+        })
+        .unwrap();
+        assert_eq!(c.latest().religions.len(), 2);
+
+        c.act(Action::Shock {
+            region: land_a,
+            shock: ShockKind::Plague,
+        })
+        .unwrap();
+        c.act(Action::Respell { variety: 0 }).unwrap();
+        c.act(Action::BuildWord {
+            variety: 0,
+            concept: "mountain".into(),
+            build: WordBuild::Compound {
+                modifier: "big".into(),
+                head: "stone".into(),
+            },
+        })
+        .unwrap();
+        c.act(Action::BuildWord {
+            variety: 0,
+            concept: "sky".into(),
+            build: WordBuild::Loan {
+                from: 1,
+                source_concept: "sky".into(),
+            },
+        })
+        .unwrap();
+
+        // Studio mode advances generations with zero unbidden drift, and recipe round-trips cleanly.
+        let words_before = c.latest().varieties[0].laws.len();
+        c.act(Action::Run { generations: 4 }).unwrap();
+        assert_eq!(c.latest().varieties[0].laws.len(), words_before);
+
+        let replayed = Chronicle::from_recipe(&c.recipe()).unwrap();
+        assert!(same(c.latest(), replayed.latest()));
     }
 }

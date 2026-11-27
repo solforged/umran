@@ -989,6 +989,102 @@ impl Bench {
                     speakers_of(*variety),
                     Some(*variety),
                 ),
+                Action::Conquer { rulers, ruled, .. } => (
+                    "conquer",
+                    format!("The *{}* conquered the *{}*.", name(*rulers), name(*ruled)),
+                    vec![*rulers, *ruled],
+                    None,
+                ),
+                Action::Part { a, b } => (
+                    "part",
+                    format!(
+                        "Dealings between the *{}* and the *{}* were ended.",
+                        name(*a),
+                        name(*b)
+                    ),
+                    vec![*a, *b],
+                    None,
+                ),
+                Action::Collapse { rulers } => (
+                    "collapse",
+                    format!("The realm of the *{}* collapsed.", name(*rulers)),
+                    vec![*rulers],
+                    None,
+                ),
+                Action::Standard { rulers } => (
+                    "standard",
+                    format!(
+                        "The realm of the *{}* took a standard language.",
+                        name(*rulers)
+                    ),
+                    vec![*rulers],
+                    Some(spoken(*rulers)),
+                ),
+                Action::Convert { community, from } => (
+                    "convert",
+                    format!(
+                        "The *{}* took up the faith of the *{}*.",
+                        name(*community),
+                        name(*from)
+                    ),
+                    vec![*community, *from],
+                    None,
+                ),
+                Action::Schism { community, .. } => (
+                    "schism",
+                    format!(
+                        "A new branch of faith broke away among the *{}*.",
+                        name(*community)
+                    ),
+                    vec![*community],
+                    None,
+                ),
+                Action::Shock { region, shock } => (
+                    "shock",
+                    format!(
+                        "Hard times ({}) struck land {}.",
+                        format!("{shock:?}").to_lowercase(),
+                        region + 1
+                    ),
+                    Vec::new(),
+                    None,
+                ),
+                Action::Respell { variety } => (
+                    "respell",
+                    format!(
+                        "The author reformed the spelling of *{}*.",
+                        world.varieties[*variety]
+                            .title(world.varieties[*variety].name.form_at(generation)),
+                    ),
+                    speakers_of(*variety),
+                    Some(*variety),
+                ),
+                Action::Pace { mode } => (
+                    "pace",
+                    format!(
+                        "The author set the world’s pace to {}.",
+                        match mode {
+                            umran_sim::SimMode::Full => "full simulation",
+                            umran_sim::SimMode::OwnLaws => "the author’s sound laws",
+                            umran_sim::SimMode::Guided => "guided history",
+                            umran_sim::SimMode::Studio => "manual studio",
+                        }
+                    ),
+                    Vec::new(),
+                    None,
+                ),
+                Action::BuildWord {
+                    variety, concept, ..
+                } => (
+                    "build-word",
+                    format!(
+                        "The author built a word for “{concept}” in *{}*.",
+                        world.varieties[*variety]
+                            .title(world.varieties[*variety].name.form_at(generation)),
+                    ),
+                    speakers_of(*variety),
+                    Some(*variety),
+                ),
                 Action::Run { .. } => unreachable!("runs are not decisions"),
             };
             views.push(DecisionView {
@@ -1981,11 +2077,15 @@ impl Bench {
             reason: Option<String>,
         }
         let point: HistoryPoint = serde_json::from_str(point).map_err(|e| e.to_string())?;
-        let contact: ContactKind =
-            serde_json::from_value(serde_json::Value::String(contact.into()))
-                .map_err(|e| e.to_string())?;
         let world = self.chronicle.world_at_point(point)?;
-        let reason = world.contact_reach(a, b, contact).err();
+        let reason = if contact == "conquest" {
+            world.can_conquer(a, b).err()
+        } else {
+            let contact: ContactKind =
+                serde_json::from_value(serde_json::Value::String(contact.into()))
+                    .map_err(|e| e.to_string())?;
+            world.contact_reach(a, b, contact).err()
+        };
         to_json(&ContactReach {
             ok: reason.is_none(),
             reason,
@@ -2089,9 +2189,11 @@ impl Bench {
             Some((_, world)) => world,
             None => self.world(generation),
         };
+        let sim_mode = umran_sim::SimMode::of(&world.params);
         to_json(&Overview {
             telling,
             own_laws,
+            sim_mode,
             at_tip,
             seed,
             point,
@@ -2501,6 +2603,16 @@ impl Bench {
                 | Action::Authored { .. }
                 | Action::Meaning { .. }
                 | Action::Word { .. }
+                | Action::Conquer { .. }
+                | Action::Part { .. }
+                | Action::Collapse { .. }
+                | Action::Standard { .. }
+                | Action::Convert { .. }
+                | Action::Schism { .. }
+                | Action::Shock { .. }
+                | Action::Respell { .. }
+                | Action::Pace { .. }
+                | Action::BuildWord { .. }
                 | Action::Craft { .. } => continue,
             };
             let kind = match action {
@@ -4296,6 +4408,7 @@ struct Overview<'a> {
     telling: TellingId,
     /// The author alone writes this world's sound laws.
     own_laws: bool,
+    sim_mode: umran_sim::SimMode,
     at_tip: bool,
     seed: u64,
     point: HistoryPoint,
@@ -4419,6 +4532,16 @@ fn decision_kind(action: &Action) -> String {
         Action::Word { concept, ipa, .. } => {
             format!("a word of the author's: /{ipa}/ for “{concept}”")
         }
+        Action::Conquer { .. } => "a conquest".into(),
+        Action::Part { .. } => "dealings ended".into(),
+        Action::Collapse { .. } => "a state collapsed".into(),
+        Action::Standard { .. } => "a standard language chosen".into(),
+        Action::Convert { .. } => "a people converted".into(),
+        Action::Schism { .. } => "a schism opened".into(),
+        Action::Shock { .. } => "hard times struck".into(),
+        Action::Respell { .. } => "a spelling reformed".into(),
+        Action::Pace { .. } => "the simulation pace changed".into(),
+        Action::BuildWord { concept, .. } => format!("a word built for “{concept}”"),
         Action::Run { .. } => "the years ran".into(),
     }
 }

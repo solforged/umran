@@ -289,6 +289,23 @@ impl World {
         }
     }
 
+    pub fn strike_hazard(&mut self, region: usize, hazard: SeasonalHazard) {
+        self.climate.exposure.resize(self.communities.len(), None);
+        if self.climate.seasons.feeding.len() <= region {
+            self.climate
+                .seasons
+                .feeding
+                .resize(self.map.regions.len(), [0.0; 3]);
+        }
+        self.climate.seasons.feeding[region] = self.climate.regions[region].feeding;
+        let impact = SeasonalImpact {
+            hazard,
+            severity: 0.85,
+        };
+        self.climate.seasons.impacts[region] = Some(impact);
+        self.apply_seasonal_hazard(region, impact);
+    }
+
     fn apply_seasonal_hazard(&mut self, region: usize, impact: SeasonalImpact) {
         let losses = impact.hazard.losses(impact.severity);
         for (food, loss) in self.climate.regions[region].feeding.iter_mut().zip(losses) {

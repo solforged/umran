@@ -94,6 +94,11 @@ pub use polity::{Challenge, Fall, Member, Rise, State};
 pub use profile::{LongVowel, MorphologyKind, MorphologyPrior, SoundProfile, Spelling};
 pub use prosody::{MinimalWord, StressRule};
 pub use provenance::LoanCause;
+pub use schisms::SchismCause;
+pub use seasons::SeasonalHazard;
 pub use variety::{Fork, Variety};
-pub use world::{Community, Contact, ContactKind, Journey, Params, World, WorldEvent};
+pub use world::{
+    Community, Contact, ContactKind, Journey, Params, ShockKind, SimMode, World, WorldEvent,
+};
 pub mod meanings;
+pub use meanings::WordBuild;

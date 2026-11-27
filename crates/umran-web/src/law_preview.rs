@@ -7,6 +7,15 @@ use wasm_bindgen::prelude::*;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+struct Request {
+    #[serde(flatten)]
+    choice: Choice,
+    #[serde(default)]
+    scratch: Vec<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 enum Choice {
     Catalog(String),
     Authored(AuthoredLaw),
@@ -19,6 +28,7 @@ struct Preview {
     rules: Vec<Rule>,
     words: Vec<Word>,
     names: Vec<Name>,
+    scratch: Vec<ScratchWord>,
     unchanged_words: usize,
     unchanged_names: usize,
     stress: Option<Stress>,
@@ -38,6 +48,17 @@ struct Word {
     after: String,
     spelled_before: String,
     spelled_after: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    steps: Vec<String>,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ScratchWord {
+    input: String,
+    after: Option<String>,
+    spelled: Option<String>,
+    steps: Vec<String>,
+    error: Option<String>,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -107,8 +128,8 @@ impl Bench {
         {
             return Err(format!("language {variety} has no living speakers"));
         }
-        let choice: Choice = serde_json::from_str(law).map_err(|e| e.to_string())?;
-        let law = match choice {
+        let request: Request = serde_json::from_str(law).map_err(|e| e.to_string())?;
+        let law = match request.choice {
             Choice::Catalog(id) => world
                 .law_catalog()
                 .iter()
@@ -118,11 +139,37 @@ impl Bench {
                 .ok_or_else(|| format!("there is no portable sound law {id}"))?,
             Choice::Authored(law) => law.law(world.generation),
         };
-        to_json(&preview(&world, variety, &law))
+        to_json(&preview(&world, variety, &law, &request.scratch))
     }
 }
 
-fn preview(world: &World, variety: usize, law: &Law) -> Preview {
+fn rule_steps(
+    law: &Law,
+    form: &Form,
+    minimal: umran_sim::MinimalWord,
+    stress: StressRule,
+) -> Vec<String> {
+    if law.rules.len() <= 1 {
+        return Vec::new();
+    }
+    let mut steps = Vec::new();
+    let mut current = form.clone();
+    for rule in &law.rules {
+        let next = rule.apply(&current, stress);
+        if !minimal.blocks(&current, &next) && current != next {
+            current = next;
+            steps.push(current.ipa_stressed(stress));
+        }
+    }
+    if steps.len() <= 1 {
+        steps.clear();
+    } else {
+        steps.pop();
+    }
+    steps
+}
+
+fn preview(world: &World, variety: usize, law: &Law, scratch_inputs: &[String]) -> Preview {
     let speech = &world.varieties[variety];
     let stress = speech.stress();
     let mut rules: Vec<_> = law
@@ -180,6 +227,7 @@ fn preview(world: &World, variety: usize, law: &Law) -> Preview {
                 after: after.ipa_stressed(next.stress()),
                 spelled_before: speech.spell(&word.form),
                 spelled_after: next.spell(after),
+                steps: rule_steps(law, &word.form, speech.minimal, stress),
             });
         }
     }
@@ -218,11 +266,46 @@ fn preview(world: &World, variety: usize, law: &Law) -> Preview {
             true
         }
     });
+    let next_stress = next.stress();
+    let scratch = scratch_inputs
+        .iter()
+        .map(|raw| {
+            let trimmed = raw.trim();
+            let Some(form) = Form::from_ipa(trimmed) else {
+                return ScratchWord {
+                    input: trimmed.into(),
+                    after: None,
+                    spelled: None,
+                    steps: Vec::new(),
+                    error: Some("Cannot read as catalog IPA".into()),
+                };
+            };
+            if form.vowel_count() == 0 {
+                return ScratchWord {
+                    input: trimmed.into(),
+                    after: None,
+                    spelled: None,
+                    steps: Vec::new(),
+                    error: Some("Needs at least one vowel".into()),
+                };
+            }
+            let steps = rule_steps(law, &form, speech.minimal, stress);
+            let out = law.apply(&form, speech.minimal, stress);
+            ScratchWord {
+                input: form.ipa_stressed(stress),
+                after: Some(out.ipa_stressed(next_stress)),
+                spelled: Some(next.spell(&out)),
+                steps,
+                error: None,
+            }
+        })
+        .collect();
     Preview {
         title: law.label.to_string(),
         rules,
         words,
         names,
+        scratch,
         unchanged_words,
         unchanged_names,
         stress: law.stress.map(|after| Stress {
@@ -300,5 +383,26 @@ mod tests {
         // A hint the engine does not offer is not written.
         assert_eq!(Bench::write_hint("lar", sounds, false, "l").unwrap(), "lar");
         assert!(Bench::write_hint("lar", "not json", false, "r").is_err());
+    }
+
+    #[test]
+    fn law_preview_reports_cascade_steps_and_scratch_forms() {
+        let recipe = serde_json::to_string(&umran_sim::sample::sample().recipe()).unwrap();
+        let bench = Bench::load(&recipe).unwrap();
+        let point = r#"{"action":1,"offset":0}"#;
+        let check: serde_json::Value =
+            serde_json::from_str(&Bench::check_law("Shift", "p > f\nf > h").unwrap()).unwrap();
+        let request = serde_json::json!({
+            "authored": check["law"],
+            "scratch": ["pata", "???"]
+        });
+        let preview: serde_json::Value =
+            serde_json::from_str(&bench.law_preview(point, 0, &request.to_string()).unwrap())
+                .unwrap();
+        let scratch = preview["scratch"].as_array().unwrap();
+        assert_eq!(scratch.len(), 2);
+        assert_eq!(scratch[0]["steps"], serde_json::json!(["ˈfata"]));
+        assert_eq!(scratch[0]["after"], serde_json::json!("ˈhata"));
+        assert!(scratch[1]["error"].is_string());
     }
 }
