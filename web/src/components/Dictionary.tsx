@@ -19,6 +19,7 @@ export function Dictionary({
   view,
   onView,
   onConcept,
+  onPreviewConcept,
   renderOrigin,
   renderEvidence,
   evidenceBelow = false,
@@ -32,6 +33,7 @@ export function Dictionary({
   view: DictionaryView;
   onView: (view: DictionaryView) => void;
   onConcept: (concept: string) => void;
+  onPreviewConcept?: (concept: string | null) => void;
   renderOrigin?: (form: LexiconForm) => ReactNode;
   renderEvidence?: (row: LexiconRow) => ReactNode;
   /// Complete editions give the full word history the ledger's whole measure.
@@ -101,12 +103,13 @@ export function Dictionary({
           <option value="authored">The author’s</option>
         </select>
       </div>
-      {fieldMap ? <FieldMap shown={shown} filtered={query.trim() !== "" || origin !== "all"} concept={concept} onOpen={open} /> : null}
+      {fieldMap ? <FieldMap shown={shown} filtered={query.trim() !== "" || origin !== "all"} concept={concept} onOpen={open} onPreview={onPreviewConcept} /> : null}
       <div
         className="table-wrap"
         tabIndex={0}
         role="group"
         aria-label="Words; use arrow keys or j and k to move, Enter to read"
+        onMouseLeave={() => onPreviewConcept?.(concept)}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "j") {
             e.preventDefault();
@@ -132,7 +135,7 @@ export function Dictionary({
           </thead>
           <tbody ref={tableRef}>
             {shown.map(({ row, dominantMatched, matchingForms }) => (
-              <Row key={row.concept} id={rowId?.(row)} row={row} dominantMatched={dominantMatched} matchingForms={matchingForms} selected={row.concept === concept} onSelect={() => open(row.concept)} renderOrigin={renderOrigin} renderEvidence={renderEvidence} evidenceBelow={evidenceBelow} />
+              <Row key={row.concept} id={rowId?.(row)} row={row} dominantMatched={dominantMatched} matchingForms={matchingForms} selected={row.concept === concept} onSelect={() => open(row.concept)} onHover={onPreviewConcept ? () => onPreviewConcept(row.concept) : undefined} renderOrigin={renderOrigin} renderEvidence={renderEvidence} evidenceBelow={evidenceBelow} />
             ))}
           </tbody>
         </table>
@@ -152,7 +155,7 @@ interface Shown { row: LexiconRow; dominantMatched: boolean; matchingForms: Lexi
 /// chips tinted by origin, so a reader sees where a language's words came
 /// from before reading them one by one. Under a search or origin filter
 /// only the matching forms appear, competing words among them.
-function FieldMap({ shown, filtered, concept, onOpen }: { shown: Shown[]; filtered: boolean; concept: string | null; onOpen: (concept: string) => void }) {
+function FieldMap({ shown, filtered, concept, onOpen, onPreview }: { shown: Shown[]; filtered: boolean; concept: string | null; onOpen: (concept: string) => void; onPreview?: (concept: string | null) => void }) {
   const chips = shown.flatMap(({ row, dominantMatched, matchingForms }) => [
     ...(!filtered || dominantMatched ? [{ row, form: row, competing: false }] : []),
     ...matchingForms.map((form) => ({ row, form, competing: true })),
@@ -171,7 +174,7 @@ function FieldMap({ shown, filtered, concept, onOpen }: { shown: Shown[]; filter
       .map(([kind, count]) => `${count} ${ORIGIN_NAME[kind]}`).join(", ");
   };
   const origin = (form: LexiconForm) => form.origin.kind === "borrowed" || form.origin.kind === "kept" ? `${ORIGIN_NAME[form.origin.kind]} from ${form.origin.from}` : ORIGIN_NAME[form.origin.kind];
-  return <div className="field-map" role="list" aria-label="Words by semantic field">
+  return <div className="field-map" role="list" aria-label="Words by semantic field" onMouseLeave={() => onPreview?.(concept)}>
     {ordered.map(([field, group]) => <div className="field-map-row" role="listitem" key={field}>
       <h5>{field} <span className="muted">{group.chips.length}</span>{tally(group.chips.map((chip) => chip.form)) ? <small className="muted">{tally(group.chips.map((chip) => chip.form))}</small> : null}</h5>
       <div className="field-map-words">
@@ -182,6 +185,8 @@ function FieldMap({ shown, filtered, concept, onOpen }: { shown: Shown[]; filter
           title={`${row.gloss} · ${origin(form)}${competing ? " · competing word" : ""}`}
           aria-label={`${form.spelled}, “${row.gloss}”${competing ? ", a competing word" : ""}`}
           aria-pressed={row.concept === concept}
+          onMouseEnter={() => onPreview?.(row.concept)}
+          onFocus={() => onPreview?.(row.concept)}
           onClick={() => onOpen(row.concept)}
         >{form.said ?? form.spelled}</button>)}
       </div>
@@ -194,13 +199,14 @@ function FieldMap({ shown, filtered, concept, onOpen }: { shown: Shown[]; filter
   </div>;
 }
 
-function Row({ id, row, dominantMatched, matchingForms, selected, onSelect, renderOrigin, renderEvidence, evidenceBelow }: {
+function Row({ id, row, dominantMatched, matchingForms, selected, onSelect, onHover, renderOrigin, renderEvidence, evidenceBelow }: {
   id?: string;
   row: LexiconRow;
   dominantMatched: boolean;
   matchingForms: LexiconForm[];
   selected: boolean;
   onSelect: () => void;
+  onHover?: () => void;
   renderOrigin?: (form: LexiconForm) => ReactNode;
   renderEvidence?: (row: LexiconRow) => ReactNode;
   evidenceBelow: boolean;
@@ -212,7 +218,7 @@ function Row({ id, row, dominantMatched, matchingForms, selected, onSelect, rend
   return <>
     {[row, ...matchingForms].map((form, i) => {
       const dominant = i === 0;
-      return <Fragment key={i}><tr id={dominant ? id : undefined} data-concept={row.concept} data-matched-form={dominant ? undefined : form.spelled} aria-selected={dominant ? selected : undefined} className={selected ? "selected" : ""} onClick={select}>
+      return <Fragment key={i}><tr id={dominant ? id : undefined} data-concept={row.concept} data-matched-form={dominant ? undefined : form.spelled} aria-selected={dominant ? selected : undefined} className={selected ? "selected" : ""} onMouseEnter={onHover} onClick={select}>
         <td>{dominant ? <>
           <button type="button" className="link" onClick={(e) => { e.stopPropagation(); onSelect(); }}>{row.gloss}</button>
           {row.competitors > 0 ? <span className="badge" title="Other words compete for this meaning">+{row.competitors}</span> : null}

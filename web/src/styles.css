@@ -1387,86 +1387,148 @@ button.icon,
 }
 
 
-/* The folio: a card's long and wide sections, laid over the map as a
-   sheet, the map dimmed around it. In portrait it covers the card too. */
+/* The scholar's desk (folio): a card's long and wide sections, docked beside
+   the live chart so geography and language apparatus stay side by side. */
 .folio-host {
-  grid-area: map;
+  grid-area: pedia;
   position: relative;
   z-index: 6;
   min-height: 0;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.stage:not(.setup):has(.folio:not([data-closing])) {
+  grid-template-columns: minmax(20rem, 44fr) minmax(30rem, 56fr);
+}
+
+.stage[data-wide-desk="true"]:not(.setup):has(.folio:not([data-closing])) {
+  grid-template-columns: minmax(15rem, 26fr) minmax(34rem, 74fr);
+}
+
+.stage:has(.folio:not([data-closing])) .pedia {
+  visibility: hidden;
   pointer-events: none;
 }
 
 .folio {
   position: absolute;
-  inset: 1rem 1.4rem;
+  inset: 0;
   display: flex;
   flex-direction: column;
   pointer-events: auto;
-  background: var(--paper-raised);
-  border: 1.5px solid var(--ink);
-  box-shadow: 0 12px 36px rgb(0 0 0 / 0.45);
-}
-
-/* Dimmed, not blurred: a blur re-rasterises the whole chart under every sheet. */
-.stage:has(.folio) .stage-map .mapview > svg:not(.chart-rose) {
-  filter: brightness(0.82);
+  background: var(--paper);
+  border-left: 1px solid var(--line);
 }
 
 .folio-head {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.8rem;
-  padding: 0.5rem 0.6rem 0 1rem;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.55rem 0.9rem 0;
   border-bottom: 1px solid var(--line);
+  background: var(--paper-raised);
+}
+
+.folio-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.folio-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex: none;
+  padding: 0.25rem 0.55rem;
+  font-size: var(--dense-size);
+  color: var(--ink-soft);
+  border-color: var(--line);
+}
+
+.folio-back:hover {
+  color: var(--accent);
 }
 
 .folio-of {
-  align-self: center;
-  padding-bottom: 0.3rem;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   font-family: var(--display);
-  font-size: 1.15rem;
+  font-size: 1.4rem;
+  line-height: 1.15;
+  color: var(--tone, var(--accent));
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* More tabs than fit wrap to a second row rather than running off the
-   edge under a hidden scrollbar. */
+.folio-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+}
+
+.folio-tools .decide {
+  margin: 0;
+  padding: 0.25rem 0.6rem;
+  font-size: var(--dense-size);
+}
+
+.folio-tool,
+.folio-close {
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+
+.folio-tool[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-mute);
+}
+
+/* Single-line scrollable section rail at the apparatus scale. */
 .folio-tabs {
   display: flex;
-  flex: 1;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
   min-width: 0;
   gap: 0.1rem;
   margin-bottom: -1px;
 }
 
 .folio-tab {
-  padding: 0.35rem 0.8rem;
-  border: 1px solid transparent;
-  border-bottom: 0;
+  flex: none;
+  padding: 0.32rem 0.6rem 0.38rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
   border-radius: 0;
   background: none;
+  font-size: var(--dense-size);
   color: var(--ink-soft);
   white-space: nowrap;
 }
 
-.folio-tab[aria-selected="true"] {
-  position: relative;
-  border-color: var(--line);
-  background: var(--paper);
+.folio-tab:hover {
   color: var(--ink);
 }
 
-.folio-close {
-  align-self: center;
-  margin-bottom: 0.3rem;
+.folio-tab[aria-selected="true"] {
+  position: relative;
+  border-bottom-color: var(--tone, var(--accent));
+  color: var(--tone, var(--accent));
+  font-weight: 600;
+  background: color-mix(in srgb, var(--paper) 65%, transparent);
 }
 
 .folio-page {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 1rem 1.6rem 2rem;
+  padding: 0.9rem 1.25rem 2rem;
   background: var(--paper);
 }
 

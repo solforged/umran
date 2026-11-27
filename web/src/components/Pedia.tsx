@@ -2,6 +2,7 @@ import { createContext, Fragment, use, useCallback, useContext, useDeferredValue
 import { createPortal } from "react-dom";
 import {
   ArrowLeft,
+  Columns2,
   Eye,
   Feather,
   AudioLines,
@@ -10,6 +11,7 @@ import {
   Languages,
   Landmark,
   Hammer,
+  Maximize2,
   Sparkles,
   MapPin,
   ScrollText,
@@ -55,6 +57,14 @@ import "./chronicle.css";
 
 /// What the encyclopedia is open at.
 export type Focus = Exclude<Subject, { kind: "history" }> | { kind: "history"; generation?: number };
+
+/// Transient chart highlight supplied by an open scholar's desk section.
+export interface DeskMapPreview {
+  law?: string | null;
+  concept?: string | null;
+  peoples?: number[];
+  lands?: number[];
+}
 
 /// Share of core words below which two languages count as unrelated.
 const KIN_FLOOR = 0.05;
@@ -108,23 +118,26 @@ interface Context {
   /// Remove for good a telling that was put away.
   onRemoveTelling: (telling: number) => void;
   onCompare: (telling: number) => void;
-  /// The folio page open over the map, by its section's id.
+  /// The folio page open beside the chart, by its section's id.
   leaf: string | null;
   onLeaf: (leaf: string | null) => void;
-  /// Where the folio is laid: over the map.
+  /// Where the folio is laid: beside the chart on wide desks, over it on compact sheets.
   folioHost: HTMLElement | null;
+  wideDesk?: boolean;
+  onToggleWideDesk?: () => void;
+  onMapPreview?: (preview: DeskMapPreview | null) => void;
   /// The language whose known world veils the map, if one does.
   knownBy: number | null;
   onKnownBy: (variety: number | null) => void;
 }
 
-/// The folio: a card's long and wide sections, laid open over the map one
-/// at a time. Each section registers its title for the folio's tabs.
+/// The scholar's desk (folio): a card's long and wide sections, docked beside
+/// the live chart on desktop and over it on compact screens.
 interface Folio {
   open: string | null;
   page: HTMLElement | null;
   show: (leaf: string | null) => void;
-  register: (id: string, title: string) => () => void;
+  register: (id: string, title: string, tab?: string) => () => void;
   closing: boolean;
   previousCard: boolean;
   remember: (children: ReactNode) => void;
@@ -176,12 +189,13 @@ export function Pedia({
   const lastCard = useRef(cardKey);
   const sheetWasOpen = useRef(false);
   const [switchingLeaf, setSwitchingLeaf] = useState(false);
-  const [leaves, setLeaves] = useState<{ id: string; title: string }[]>([]);
+  const [leaves, setLeaves] = useState<{ id: string; title: string; tab: string }[]>([]);
   const [page, setPage] = useState<HTMLDivElement | null>(null);
   const lastContents = useRef<ReactNode>(null);
   const entry = focus.kind === "event" ? findAnnal(context.overview.annals, focus.id) : undefined;
   const cardLabel = entry ? eventHeading(entry, context).title : focusLabel(focus, context);
-  const lastSheet = useRef({ card: cardKey, label: cardLabel, leaves });
+  const cardTone = focusTone(focus, context.overview, leaf === "desk");
+  const lastSheet = useRef({ card: cardKey, label: cardLabel, tone: cardTone, leaves });
   const remember = useCallback((children: ReactNode) => { lastContents.current = children; }, []);
   const contentLift = useRef<number | undefined>(undefined);
   const show = useCallback((next: string | null) => {
@@ -199,17 +213,19 @@ export function Pedia({
     onLeaf(next);
   }, [leaf, page, onLeaf]);
   useEffect(() => () => { window.clearTimeout(contentLift.current); }, []);
-  const register = useCallback((id: string, title: string) => {
-    setLeaves((all) => (all.some((l) => l.id === id) ? all.map((l) => (l.id === id ? { id, title } : l)) : [...all, { id, title }]));
+  const register = useCallback((id: string, title: string, tab = title) => {
+    setLeaves((all) => (all.some((l) => l.id === id) ? all.map((l) => (l.id === id ? { id, title, tab } : l)) : [...all, { id, title, tab }]));
     return () => setLeaves((all) => all.filter((l) => l.id !== id));
   }, []);
   // A return visit restores the card's chosen section, once it has registered.
   const shown = leaf !== null && leaves.some((l) => l.id === leaf);
-  if (shown) lastSheet.current = { card: cardKey, label: cardLabel, leaves };
+  if (shown) lastSheet.current = { card: cardKey, label: cardLabel, tone: cardTone, leaves };
   const visible = shown || (renderedLeaf !== null && liftedLeaf.closing);
   const sheetLabel = liftedLeaf.closing ? lastSheet.current.label : cardLabel;
+  const sheetTone = liftedLeaf.closing ? lastSheet.current.tone : cardTone;
   const sheetLeaves = liftedLeaf.closing ? lastSheet.current.leaves : leaves;
   const previousCard = liftedLeaf.closing && lastSheet.current.card !== cardKey;
+  const deskDecisions = shown ? subjectDecisions(focus, context) : null;
   const folio = useMemo<Folio>(() => ({ open: renderedLeaf, page, show, register, closing: liftedLeaf.closing, previousCard, remember }), [renderedLeaf, page, show, register, liftedLeaf.closing, previousCard, remember]);
   useLayoutEffect(() => {
     if (lastCard.current === cardKey) return;
@@ -309,9 +325,29 @@ export function Pedia({
       </FolioContext.Provider>
       {folioHost && visible && !hidden
         ? createPortal(
-            <section className="folio" ref={folioElement} data-instant={instantFolio || undefined} data-closing={liftedLeaf.closing || undefined} inert={liftedLeaf.closing} aria-hidden={liftedLeaf.closing || undefined} aria-label={`Card: ${sheetLabel}`}>
+            <section className="folio" ref={folioElement} style={sheetTone ? ({ "--tone": sheetTone } as CSSProperties) : undefined} data-instant={instantFolio || undefined} data-closing={liftedLeaf.closing || undefined} inert={liftedLeaf.closing} aria-hidden={liftedLeaf.closing || undefined} aria-label={`Card: ${sheetLabel}`}>
               <header className="folio-head">
-                <h2 className="folio-of">{sheetLabel}</h2>
+                <div className="folio-bar">
+                  <button type="button" className="icon folio-back" title={focus.kind === "history" ? "Show the chronicle’s eras" : "Back to the card summary"} onClick={() => onLeaf(null)}>
+                    <ArrowLeft size={15} aria-hidden="true" />
+                    <span>{focus.kind === "history" ? "Eras" : "Summary"}</span>
+                  </button>
+                  <h2 className="folio-of">{sheetLabel}</h2>
+                  <div className="folio-tools">
+                    {deskDecisions}
+                    <button type="button" className="icon folio-tool" onClick={onIndex} title="Find anything (⌘K or /)" aria-label="Find anything">
+                      <Search size={15} aria-hidden="true" />
+                    </button>
+                    {context.onToggleWideDesk ? (
+                      <button type="button" className="icon folio-tool folio-width" aria-pressed={context.wideDesk} onClick={context.onToggleWideDesk} title={context.wideDesk ? "Share the desk evenly with the chart" : "Widen the scholar’s desk"} aria-label={context.wideDesk ? "Share the desk evenly with the chart" : "Widen the scholar’s desk"}>
+                        {context.wideDesk ? <Columns2 size={15} aria-hidden="true" /> : <Maximize2 size={15} aria-hidden="true" />}
+                      </button>
+                    ) : null}
+                    <button type="button" className="icon folio-close" title="Close the wide card (Esc)" aria-label="Close the wide card" onClick={() => onLeaf(null)}>
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
                 <div className="folio-tabs" role="tablist" aria-label="Sections" onKeyDown={(e) => {
                   if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
                   const current = leaves.findIndex((l) => l.id === renderedLeaf);
@@ -330,15 +366,13 @@ export function Pedia({
                       tabIndex={l.id === renderedLeaf ? 0 : -1}
                       aria-selected={l.id === renderedLeaf}
                       className="folio-tab"
+                      title={l.tab !== l.title ? l.title : undefined}
                       onClick={() => show(l.id)}
                     >
-                      {l.title}
+                      {l.tab}
                     </button>
                   ))}
                 </div>
-                <button type="button" className="icon folio-close" title="Close the wide card (Esc)" aria-label="Close the wide card" onClick={() => onLeaf(null)}>
-                  <X size={16} />
-                </button>
               </header>
               <div className="folio-page card" data-switch={switchingLeaf || undefined} role="tabpanel" id={`${folioId}-page`} aria-labelledby={`${folioId}-${renderedLeaf}`} tabIndex={0} ref={setPage} onScroll={(e) => readingPositions.current.set(`${cardKey}:${renderedLeaf}`, e.currentTarget.scrollTop)} />
             </section>,
@@ -348,6 +382,68 @@ export function Pedia({
       {previousCard && page ? createPortal(<div className="folio-content">{lastContents.current}</div>, page) : null}
     </aside>
   );
+}
+
+function focusTone(focus: Focus, overview: Overview, blindDesk = false): string | undefined {
+  if (blindDesk) return undefined;
+  switch (focus.kind) {
+    case "people": {
+      const c = overview.communities[focus.id];
+      return c ? hue(overview.varieties[c.variety].family) : undefined;
+    }
+    case "language":
+    case "word": {
+      const v = overview.varieties[focus.variety];
+      return v ? hue(v.family) : undefined;
+    }
+    case "state":
+      return overview.states[focus.id] ? hue(focus.id) : undefined;
+    case "religion":
+      return overview.religions[focus.id] ? hue(focus.id) : undefined;
+    default:
+      return undefined;
+  }
+}
+
+function subjectDecisions(focus: Focus, context: Context): ReactNode {
+  const { overview } = context;
+  switch (focus.kind) {
+    case "world":
+      return context.running == null && overview.communities.some((c) => c.ended === null)
+        ? <Decisions community={-1} context={context} choices={[["meaning", "A meaning of your own"]]} label="Decide for this world" />
+        : null;
+    case "language": {
+      const speakers = overview.communities.filter((c) => c.ended === null && c.variety === focus.variety);
+      return <Decisions community={speakers[0]?.id ?? -1} context={context} choices={[["law", "A sound change"], ["word", "A word of your own"]]} disabled={!speakers.length} label="Decide for this language" />;
+    }
+    case "people": {
+      const c = overview.communities[focus.id];
+      if (!c || c.ended !== null) return null;
+      const realm = overview.states.find((s) => s.fell === null && (s.rulers === c.id || s.members.some((m) => m.community === c.id && m.left === null)));
+      return <Decisions community={c.id} context={context} choices={[
+        ["settlement", "Settle, divide, or move"], ["connect", "Meet another people"], ["shift", "Take up another language"],
+        ...(!realm ? [["state", "Found a state"] as [InterventionKind, string]] : []),
+        ["religion", FAITH_NAME.action],
+        ...(c.crafts.length < context.catalog.crafts.length ? [["craft", "Teach a craft"] as [InterventionKind, string]] : []),
+        ["temper", "Their temper turns"],
+      ]} />;
+    }
+    case "state": {
+      const state = overview.states[focus.id];
+      const rulers = state ? overview.communities[state.rulers] : undefined;
+      return state && state.fell === null && rulers && rulers.ended === null
+        ? <Decisions community={rulers.id} context={context} choices={[["religion", FAITH_NAME.action], ["craft", "Teach a craft"], ["temper", "Their temper turns"]]} />
+        : null;
+    }
+    case "religion": {
+      const religion = overview.religions[focus.id];
+      return religion && overview.communities[religion.people]?.ended === null
+        ? <Decisions community={religion.people} context={context} choices={[["connect", "Meet another people"], ["craft", "Teach a craft"], ["temper", "Their temper turns"]]} />
+        : null;
+    }
+    default:
+      return null;
+  }
 }
 
 /// A card's name in a few words, for the trail.
@@ -619,6 +715,7 @@ function KnownWorldLeaf({ variety, context }: { variety: number; context: Contex
     <Leaf
       id="known"
       title="Their known world"
+      tab="Known lands"
       summary={
         <p>
           {known.length} of {total} lands known by name
@@ -924,11 +1021,11 @@ function Story({ annals, context }: { annals: Annal[]; context: Context }) {
 }
 
 /// A section too long or too wide for the card. The card keeps its title
-/// and a line about it; the whole of it opens in the folio over the map.
-function Leaf({ id, title, summary, children }: { id: string; title: string; summary: ReactNode; children: ReactNode }) {
+/// and a line about it; the whole of it opens in the scholar's desk beside the chart.
+function Leaf({ id, title, tab, summary, children }: { id: string; title: string; tab?: string; summary: ReactNode; children: ReactNode }) {
   const folio = useContext(FolioContext)!;
   const { register } = folio;
-  useEffect(() => register(id, title), [register, id, title]);
+  useEffect(() => register(id, title, tab), [register, id, title, tab]);
   const open = folio.open === id;
   if (open && !folio.closing) folio.remember(children);
   return (
@@ -1017,7 +1114,7 @@ function chronicleRows(annals: Annal[], decisions: DecisionView[], order: Histor
 /// Something's story in the folio, read in the world's eras, with its
 /// latest turning on the card: the latest headline, or the latest entry of
 /// any kind when the story holds nothing louder.
-function StoryLeaf({ title, annals, people, language, context }: { title: string; annals: Annal[]; people?: number[]; language?: number; context: Context }) {
+function StoryLeaf({ title, tab = "Fortunes", annals, people, language, context }: { title: string; tab?: string; annals: Annal[]; people?: number[]; language?: number; context: Context }) {
   const { overview } = context;
   const recorded = people ? use(context.engine.decisions()) : [];
   const decisions = untoldDecisions(annals, recorded.filter((decision) => decision.people.some((id) => people?.includes(id))), context.generation);
@@ -1033,6 +1130,7 @@ function StoryLeaf({ title, annals, people, language, context }: { title: string
     <Leaf
       id="story"
       title={title}
+      tab={tab}
       summary={
         <p>
           {count.toLocaleString()} {count === 1 ? "entry" : "entries"} across {countWord(spanned)} {spanned === 1 ? "era" : "eras"}.
@@ -1268,7 +1366,7 @@ function WorldCard({ context }: { context: Context }) {
       <ol aria-live="polite">{told.map((annal) => <li key={annal.id}><span className="frontispiece-when">{annal.generation * YEARS}</span><span><Told text={annal.text} names={annal.names} go={context.go} /></span></li>)}</ol>
       <button type="button" onClick={context.onStopRun}><Square size={13} aria-hidden="true" /> Stop here</button>
     </section>}
-    {writing === null && overview.communities.some((c) => c.ended === null) ? <Decisions community={-1} context={context} choices={[["meaning", "A meaning of your own"]]} label="Decide for this world" /> : null}
+    {subjectDecisions({ kind: "world" }, context)}
     <FrontispiecePeoples peoples={peoples} context={context} />
     <Leaf id="crafts" title="Crafts" summary={<p>{crafts.length ? <Joined items={crafts} link={(craft) => <CraftLink craft={craft.id} context={context} />} /> : <span className="muted">No people has a craft yet.</span>}</p>}>
       <table className="peoples"><thead><tr><th>Craft</th><th>First held</th><th>Holders</th></tr></thead><tbody>
@@ -1277,10 +1375,10 @@ function WorldCard({ context }: { context: Context }) {
       </tbody></table>
     </Leaf>
     {spoken.length > 1 ? <>
-      <Leaf id="compared" title="Words compared" summary={<p>Choose meanings and languages; the shading shows recorded roots.</p>}>
+      <Leaf id="compared" title="Words compared" tab="Compared" summary={<p>Choose meanings and languages; the shading shows recorded roots.</p>}>
         <WordsCompared spoken={spoken} context={context} onOpenDesk={(first, second, meanings) => { setDesk({ first, second, meanings }); folio.show("desk"); }} />
       </Leaf>
-      <Leaf id="desk" title="The philologist’s desk" summary={<p>Study a pair of languages from their sounds, with the family record covered.</p>}>
+      <Leaf id="desk" title="The philologist’s desk" tab="Desk" summary={<p>Study a pair of languages from their sounds, with the family record covered.</p>}>
         <Desk key={desk ? `${desk.first}:${desk.second}:${desk.meanings}` : "first-pair"} first={desk?.first ?? spoken[0].id} second={desk?.second ?? spoken[1].id} meanings={desk?.meanings ?? "core"} ctx={languageChapterContext(context, desk?.first ?? spoken[0].id)} onSaveNote={context.onSaveNote} onStartNote={context.onStartNote} />
       </Leaf>
     </> : null}
@@ -1363,7 +1461,9 @@ function ChronicleEvents({ annals, decisions = [], order = "oldest", dated = fal
     }
     const annal = row.annal;
     const kind = EVENT_KIND[annal.kind];
-    return <li key={annal.id}>
+    return <li key={annal.id}
+      onMouseEnter={() => context.onMapPreview?.({ peoples: annal.peoples, lands: annal.lands, law: annal.laws[0] ?? null })}
+      onMouseLeave={() => context.onMapPreview?.(null)}>
       <kind.icon size={17} aria-hidden="true" />
       <div><span className="event-kind">{dated ? <>Year <Year generation={annal.generation} context={context} /> · </> : null}<button type="button" className="link" title="Open this entry" onClick={() => context.go({ kind: "event", id: annal.id })}>{kind.name}</button></span>
         <div>{annal.decision !== undefined ? <span className="pen" title="The author's decision"><Feather size={12} aria-hidden="true" /></span> : null}<Told text={annal.text} names={annal.names} go={context.go} /></div>
@@ -1442,7 +1542,9 @@ function HistoryCard({ generation, context }: { generation?: number; context: Co
   return (
     <>
       <CardHead icon={ScrollText} kind={overview.tellings.find((t) => t.id === overview.telling)?.name ?? "This telling"} title="The chronicle" />
-      <ol className="chronicle-contents" aria-label="The chronicle's eras">{contents.map((era, index) => <li key={era.start}>
+      <ol className="chronicle-contents" aria-label="The chronicle's eras">{contents.map((era, index) => <li key={era.start}
+        onMouseEnter={() => era.opening ? context.onMapPreview?.({ peoples: era.opening.peoples, lands: era.opening.lands }) : undefined}
+        onMouseLeave={() => context.onMapPreview?.(null)}>
         <button type="button" className="chronicle-contents-row" title={era.title} onClick={() => openEra(era)}>
           <span className="chronicle-era-span">{era.start * YEARS}–{era.end * YEARS}</span>
           <span>{era.heading}</span>
@@ -1586,13 +1688,7 @@ function PeopleCard({ c, context }: { c: Community; context: Context }) {
           </>
         }
       />
-      {c.ended === null ? <Decisions community={c.id} context={context} choices={[
-        ["settlement", "Settle, divide, or move"], ["connect", "Meet another people"], ["shift", "Take up another language"],
-        ...(!realm ? [["state", "Found a state"] as [InterventionKind, string]] : []),
-        ["religion", FAITH_NAME.action],
-        ...(c.crafts.length < context.catalog.crafts.length ? [["craft", "Teach a craft"] as [InterventionKind, string]] : []),
-        ["temper", "Their temper turns"],
-      ]} /> : null}
+      {subjectDecisions({ kind: "people", id: c.id }, context)}
       <section className="people-land">
         <h3>{phrases.land}</h3>
         <p>{phrases.homeland} <LandLink region={c.region} context={context} />, {terrain(c.region, context)}.</p>
@@ -1721,7 +1817,7 @@ function StateCard({ state, context }: { state: StateView; context: Context }) {
         tone={hue(state.id)}
         sub={<>“{state.meaning}” <span className="ipa">/{state.ipa}/</span>{state.once ? `, once ${state.once}` : ""}</>}
       />
-      {state.fell === null && rulers.ended === null ? <Decisions community={rulers.id} context={context} choices={[["religion", FAITH_NAME.action], ["craft", "Teach a craft"], ["temper", "Their temper turns"]]} /> : null}
+      {subjectDecisions({ kind: "state", id: state.id }, context)}
       <Facts rows={[
         ["Rulers", <PeopleLink c={rulers} context={context} />],
         ["Founder", <><span className="word">{state.founder.name}</span>, “{state.founder.meaning}” <span className="ipa">/{state.founder.ipa}/</span></>],
@@ -1800,7 +1896,7 @@ function ReligionCard({ religion, context }: { religion: ReligionView; context: 
       <CardHead icon={Sparkles} kind={parent ? "A branch of a faith" : FAITH_NAME.kind} title={<i>{religion.name}</i>}
         tone={hue(religion.id)}
         sub={<>“{religion.meaning}” <span className="ipa">/{religion.ipa}/</span></>} />
-      {overview.communities[religion.people]?.ended === null ? <Decisions community={religion.people} context={context} choices={[["connect", "Meet another people"], ["craft", "Teach a craft"], ["temper", "Their temper turns"]]} /> : null}
+      {subjectDecisions({ kind: "religion", id: religion.id }, context)}
       <Facts rows={[
         ["Founder", <><span className="word">{religion.founder.name}</span>, “{religion.founder.meaning}” <span className="ipa">/{religion.founder.ipa}/</span></>],
         parent && religion.split !== null && religion.cause !== null
@@ -1976,7 +2072,7 @@ function LanguageCard({ variety, context }: { variety: number; context: Context 
   const folio = useContext(FolioContext)!;
   return <div className="language-card">
     <CardHead icon={Languages} kind="A language" title={v.name} tone={folio.open === "desk" ? undefined : hue(v.family)} sub={v.meaning ? `“${v.meaning}”` : null} />
-    <Decisions community={speakers[0]?.id ?? -1} context={context} choices={[["law", "A sound change"], ["word", "A word of your own"]]} disabled={!speakers.length} label="Decide for this language" />
+    {subjectDecisions({ kind: "language", variety }, context)}
     <button type="button" className="link language-desk-action" disabled={!context.overview.varieties.some((other) => other.spoken && other.id !== variety)} onClick={() => folio.show("desk")}>Compare with another language…</button>
     <div className="language-opening">
       {openingSpeakers.map((c) => {
@@ -1998,10 +2094,10 @@ function LanguageCard({ variety, context }: { variety: number; context: Context 
       ["Classical of", v.classicalOf === null ? null : <StateLink state={context.overview.states[v.classicalOf]} context={context} />],
       ["Writing", v.high !== null && v.vernacular === null ? <LanguageLink variety={v.high} context={context} /> : v.written === null ? "unwritten" : `written or last respelled in year ${v.written * YEARS}`],
     ]} />
-    <Leaf id="desk" title="The philologist’s desk" summary={<p>Aligned words and recurring sounds, with the family record covered.</p>}>
+    <Leaf id="desk" title="The philologist’s desk" tab="Desk" summary={<p>Aligned words and recurring sounds, with the family record covered.</p>}>
       <Desk first={variety} ctx={ctx} onSaveNote={context.onSaveNote} onStartNote={context.onStartNote} />
     </Leaf>
-    {CHAPTER.map(({ id, title, Section }) => <Leaf key={id} id={id} title={title} summary={<ChapterSummary variety={v} section={id} ctx={ctx} />}>
+    {CHAPTER.map(({ id, title, tab, Section }) => <Leaf key={id} id={id} title={title} tab={tab} summary={<ChapterSummary variety={v} section={id} ctx={ctx} />}>
       <Section variety={v} ctx={ctx} />
     </Leaf>)}
   </div>;
@@ -2014,6 +2110,7 @@ function languageChapterContext(context: Context, variety: number): ChapterConte
     overview: context.overview, map: context.map, catalog: context.catalog,
     link: (subject, label) => <button type="button" className="link" onClick={() => context.go(subject)}>{label}</button>,
     open: context.go, onYear: context.onScrub,
+    onMapPreview: context.onMapPreview,
     onWriteLaw: context.running == null ? (draft) => {
       const speakers = context.overview.communities.find((c) => c.variety === draft.variety && c.ended === null)
         ?? context.overview.communities.find((c) => c.ended === null);

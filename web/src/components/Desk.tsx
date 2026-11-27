@@ -31,6 +31,14 @@ export function Desk({ first, second, meanings = "core", ctx, onSaveNote, onStar
   const [chosen, setChosen] = useState(second ?? choices[0]?.id ?? null);
   const [meaningSet, setMeaningSet] = useState(meanings);
   const other = choices.some((variety) => variety.id === chosen) ? chosen : choices[0]?.id ?? null;
+  useEffect(() => {
+    if (!ctx.onMapPreview) return;
+    const peoples = ctx.overview.communities
+      .filter((c) => c.ended === null && (c.variety === first || (other !== null && c.variety === other)))
+      .map((c) => c.id);
+    ctx.onMapPreview(peoples.length ? { peoples } : null);
+    return () => ctx.onMapPreview?.(null);
+  }, [first, other, ctx.overview.communities, ctx.onMapPreview]);
   const sets = ctx.engine.meaningSets();
   const id = useId();
   return <section className="philologist-desk" aria-label="The philologist’s desk">

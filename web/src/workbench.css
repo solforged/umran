@@ -67,14 +67,7 @@ kbd { font: .75rem var(--serif); color: var(--ink-soft); border: 1px solid var(-
 .leaf-title svg { flex: none; }
 .leaf-summary { color: var(--ink-soft); }
 .leaf.open .leaf-title { color: var(--accent); }
-.folio { inset: .8rem; }
-.folio-head { flex-wrap: wrap; gap: .25rem .6rem; align-items: center; padding: .65rem .7rem 0; }
-.folio-of { flex: 1; min-width: 0; white-space: normal; line-height: 1.15; padding-left: .4rem; }
-.folio-tabs { order: 3; flex-basis: 100%; scrollbar-width: thin; }
-:root .folio-tab { border-color: transparent; }
-:root .folio-tab[aria-selected="true"] { border-color: var(--line); border-bottom-color: var(--paper); color: var(--accent); background: var(--paper); }
-.folio-close { margin: 0 0 .3rem; }
-.folio-page { overscroll-behavior: contain; scrollbar-width: thin; padding: 1rem 1.25rem 2rem; }
+.folio-page { overscroll-behavior: contain; scrollbar-width: thin; }
 .map-zoom { gap: .3rem; }
 .map-zoom button { background: var(--paper-raised); border-color: var(--line); width: 2.15rem; height: 2.15rem; }
 .workbench .map-zoom { top: 3.4rem; }
@@ -142,8 +135,7 @@ kbd { font: .75rem var(--serif); color: var(--ink-soft); border: 1px solid var(-
 
 /* Compact and medium desks retain the chart while the card stays readable. */
 @media (max-width: 839px) {
-  .workbench .folio { inset: 0; border: 0; box-shadow: none; }
-  .workbench:has(.folio:not([data-closing])) .pedia { visibility: hidden; }
+  .folio-width { display: none; }
   .stage-bar { grid-template-columns: auto auto minmax(0, 1fr) auto; padding: .4rem .7rem .6rem; gap: .4rem; }
   .stage-bar > :not(.timeline) { grid-row: 1; }
   .stage-bar .timeline { grid-row: 2; grid-column: 1 / -1; min-width: 0; margin-top: .3rem; }
@@ -356,7 +348,6 @@ kbd { font: .75rem var(--serif); color: var(--ink-soft); border: 1px solid var(-
 @keyframes writing-in { from { translate: 0 .3rem; } }
 @media (prefers-reduced-motion: reduce) { .frontispiece-writing li { animation: none; } }
 .trail .trail-year { color: var(--ink); white-space: nowrap; }
-.folio-head h2.folio-of { font: 1.6rem var(--serif); margin: .25rem 0 .6rem; }
 .chronicle-tools > .phrase { text-align: left; justify-self: start; border: 0; border-bottom: 1px dotted var(--ink-soft); padding: .3rem 0; background: transparent; color: var(--ink); }
 /* A cause reads as the line under the entry it explains, never as a
    lowercase run-on after the entry's full stop. */

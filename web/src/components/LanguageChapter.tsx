@@ -33,6 +33,7 @@ export interface ChapterContext {
   onYear?: (generation: number) => void;
   /// Opens the law form with a law written out, to change or apply anew.
   onWriteLaw?: (draft: LawDraft) => void;
+  onMapPreview?: (preview: { law?: string | null; concept?: string | null; peoples?: number[]; lands?: number[] } | null) => void;
   wordAnchor?: (variety: number, concept: string) => string;
 }
 interface SectionProps { variety: Variety; ctx: ChapterContext }
@@ -138,17 +139,23 @@ export function SoundLaws({ variety, ctx }: SectionProps) {
 
 function LawLedger({ variety, ctx }: SectionProps) {
   const [selected, setSelected] = useState<LawOccurrenceRef | null>(null);
+  const chooseLaw = (next: LawOccurrenceRef | null) => {
+    setSelected(next);
+    ctx.onMapPreview?.(next ? { law: next.law } : null);
+  };
   const ids = [...new Set(variety.laws.map((law) => law.id))];
   const reads = ids.map((id) => ctx.engine.lawOccurrences(ctx.generation, variety.id, id));
   const occurrences = reads.flatMap((read) => use(read)).sort((a, b) => a.ref.generation - b.ref.generation || a.ref.index - b.ref.index || a.ref.law.localeCompare(b.ref.law));
   return <div className="language-section">
     <LifeRibbon variety={variety.id} ctx={ctx} selected={selected} />
-    <p className="muted small">A dated ledger of regular changes, from earliest to latest. Choose an application to highlight its ticks above. Each application shows the recorded forms before and after.{ctx.overview.ownLaws ? " This world draws no sound law of its own: every law here is the author’s, written for this language or spread to it from a neighbour." : ""}</p>
-    {occurrences.length ? <ol className="law-ledger">{occurrences.map((occurrence) => <li key={occurrenceKey(occurrence.ref)} id={occurrence.ref.variety === variety.id ? occurrenceAnchor(occurrence.ref) : undefined} data-law={occurrence.ref.law} data-selected={sameOccurrence(selected, occurrence.ref) || undefined}>
+    <p className="muted small">A dated ledger of regular changes, from earliest to latest. Choose an application to highlight its ticks above and its reach on the chart.{ctx.overview.ownLaws ? " This world draws no sound law of its own: every law here is the author’s, written for this language or spread to it from a neighbour." : ""}</p>
+    {occurrences.length ? <ol className="law-ledger">{occurrences.map((occurrence) => <li key={occurrenceKey(occurrence.ref)} id={occurrence.ref.variety === variety.id ? occurrenceAnchor(occurrence.ref) : undefined} data-law={occurrence.ref.law} data-selected={sameOccurrence(selected, occurrence.ref) || undefined}
+      onMouseEnter={() => { if (!selected) ctx.onMapPreview?.({ law: occurrence.ref.law }); }}
+      onMouseLeave={() => { if (!selected) ctx.onMapPreview?.(null); }}>
       <div className="law-ledger-head">
         <span className="gen">{occurrence.ref.generation * YEARS}</span>
         {occurrence.arrival.kind === "authored" ? <span className="pen" title="The author’s decision"><Feather size={12} aria-hidden="true" /></span> : null}
-        <button type="button" className="link law-select" aria-pressed={sameOccurrence(selected, occurrence.ref)} onClick={() => setSelected(sameOccurrence(selected, occurrence.ref) ? null : occurrence.ref)}>{occurrence.label}</button>
+        <button type="button" className="link law-select" aria-pressed={sameOccurrence(selected, occurrence.ref)} onClick={() => chooseLaw(sameOccurrence(selected, occurrence.ref) ? null : occurrence.ref)}>{occurrence.label}</button>
         {ctx.link(lawSubject(occurrence.ref), "Read this application")}
         {ctx.onWriteLaw && occurrence.source ? <button type="button" className="link law-write-again" title="Open the law form with this law written out, to change it or give it to a living language"
           onClick={() => ctx.onWriteLaw!({ title: occurrence.label, source: occurrence.source!, variety: variety.spoken ? variety.id : -1 })}>Write one like it…</button> : null}
@@ -347,6 +354,7 @@ export function Lexicon({ variety, ctx }: SectionProps) {
     <Dictionary engine={ctx.engine} version={ctx.version} generation={ctx.generation} variety={variety.id}
       view={complete ? INITIAL_DICTIONARY : ctx.dictionaryView ?? view} onView={ctx.onDictionaryView ?? setView}
       onConcept={(concept) => ctx.open({ kind: "word", variety: variety.id, concept })}
+      onPreviewConcept={complete ? undefined : (concept) => ctx.onMapPreview?.(concept ? { concept } : null)}
       renderOrigin={(word) => <WordOrigin word={word} ctx={ctx} />}
       renderEvidence={complete && !apparatus ? undefined : (row) => <LexicalEvidence row={row} variety={variety} ctx={ctx} />}
       evidenceBelow={complete}
@@ -435,15 +443,15 @@ export function Standing({ variety: v, ctx }: SectionProps) {
 }
 
 export const CHAPTER = [
-  { id: "position", title: "Position", Section: Position },
-  { id: "sounds", title: "Sounds", Section: Sounds },
-  { id: "laws", title: "Sound laws", Section: SoundLaws },
-  { id: "building", title: "Word building", Section: WordBuilding },
-  { id: "grammar", title: "Grammar", Section: GrammarSketch },
-  { id: "phrases", title: "Phrasebook", Section: Phrasebook },
-  { id: "lexicon", title: "Lexicon", Section: Lexicon },
-  { id: "names", title: "Names", Section: Names },
-  { id: "standing", title: "Standing", Section: Standing },
+  { id: "position", title: "Position", tab: "Position", Section: Position },
+  { id: "sounds", title: "Sounds", tab: "Sounds", Section: Sounds },
+  { id: "laws", title: "Sound laws", tab: "Laws", Section: SoundLaws },
+  { id: "building", title: "Word building", tab: "Builders", Section: WordBuilding },
+  { id: "grammar", title: "Grammar", tab: "Grammar", Section: GrammarSketch },
+  { id: "phrases", title: "Phrasebook", tab: "Phrases", Section: Phrasebook },
+  { id: "lexicon", title: "Lexicon", tab: "Lexicon", Section: Lexicon },
+  { id: "names", title: "Names", tab: "Names", Section: Names },
+  { id: "standing", title: "Standing", tab: "Standing", Section: Standing },
 ];
 
 export function ChapterSummary({ variety: v, section, ctx }: SectionProps & { section: string }) {

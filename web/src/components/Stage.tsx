@@ -17,7 +17,7 @@ import { Told } from "./Told";
 import { MapView, type MapMotionReading, type Tint } from "./MapView";
 import { useMapProjection } from "./MapProjectionSwitch";
 import { MapInspector, type MapInspection } from "./MapInspector";
-import { EntryAnnotations, Pedia, type Focus } from "./Pedia";
+import { EntryAnnotations, Pedia, type DeskMapPreview, type Focus } from "./Pedia";
 import { emphasizeInk, useLiftedValue } from "../motion";
 import { LightChoice } from "./LightSwitch";
 import { Popover } from "./Popover";
@@ -263,6 +263,9 @@ export function Stage({
     setLeaf(next);
   };
   const [folioHost, setFolioHost] = useState<HTMLDivElement | null>(null);
+  const [wideDesk, setWideDesk] = useState(false);
+  const [deskMapPreview, setDeskMapPreview] = useState<DeskMapPreview | null>(null);
+  useEffect(() => { setDeskMapPreview(null); }, [focusKey, leaf, generation]);
   const [historyView, setHistoryView] = useState(INITIAL_HISTORY);
   const [storyViews, setStoryViews] = useState<Record<string, typeof INITIAL_HISTORY>>({});
   const [followed, setFollowed] = useState<{ subject: Focus; label: string } | null>(null);
@@ -577,10 +580,10 @@ export function Stage({
     // Only a new year can bring something to stop for.
   }, [fresh]);
 
-  // The map shows whatever the card is about.
-  const concept = focus.kind === "word" ? focus.concept : null;
+  // The map shows whatever the card or open scholar's desk is inspecting.
+  const concept = deskMapPreview?.concept ?? (focus.kind === "word" ? focus.concept : null);
   const focusedEvent = focus.kind === "event" ? findAnnal(overview.annals, focus.id) : undefined;
-  const law = focus.kind === "law" ? focus.id : focus.kind === "event" ? (focusedEvent?.laws[0] ?? null) : null;
+  const law = deskMapPreview?.law ?? (focus.kind === "law" ? focus.id : focus.kind === "event" ? (focusedEvent?.laws[0] ?? null) : null);
   const words = useAnswer(concept ? engine.wordMap(generation, concept) : null) ?? null;
   const chartGeneration = settlement ? settlementReading.generation : generation;
   // The chart keeps last year's names until this year's arrive; the year on
@@ -603,7 +606,7 @@ export function Stage({
     return { kind: "peoples" };
   }, [words, law, overview, focus, landLayer, craft, axis]);
 
-  const highlight = useMemo(() => {
+  const baseHighlight = useMemo(() => {
     const site = (region: number | undefined) => (region === undefined ? null : map.regions[region].site);
     switch (focus.kind) {
       case "people": {
@@ -660,7 +663,15 @@ export function Stage({
       default:
         return { chosen: [], lands: [], point: null };
     }
-  }, [focus, overview, map]);
+  }, [focus, overview, map, focusedEvent]);
+  const highlight = useMemo(() => {
+    if (!deskMapPreview || (!deskMapPreview.peoples?.length && !deskMapPreview.lands?.length)) return baseHighlight;
+    const peoples = (deskMapPreview.peoples ?? []).filter((id) => overview.communities[id]);
+    const lands = deskMapPreview.lands?.length
+      ? deskMapPreview.lands
+      : peoples.flatMap((id) => overview.communities[id]?.lands ?? []);
+    return { chosen: peoples.length ? peoples : baseHighlight.chosen, lands, point: baseHighlight.point };
+  }, [baseHighlight, deskMapPreview, overview.communities]);
   // Changes to holdings have their own, recorded motion; no decorative pulse.
 
   const latestAnnal = overview.annals.at(-1) ?? null;
@@ -756,7 +767,7 @@ export function Stage({
     : tint.kind === "words" ? `Words for “${concept?.replaceAll("_", " ")}”` : "Sound change";
 
   return (
-    <div className="stage workbench" hidden={hidden} inert={hidden} data-detent={detent} data-settlement={desk !== null} data-fortunes={fortunes !== null}
+    <div className="stage workbench" hidden={hidden} inert={hidden} data-detent={detent} data-settlement={desk !== null} data-fortunes={fortunes !== null} data-wide-desk={wideDesk || undefined}
       onClickCapture={(event) => {
         keyboardActivation.current = event.detail === 0;
         if (fortunes && event.target instanceof Element && !event.target.closest(".fortunes-tour, .mapview")) {
@@ -1028,6 +1039,9 @@ export function Stage({
         leaf={leaf}
         onLeaf={showLeaf}
         folioHost={folioHost}
+        wideDesk={wideDesk}
+        onToggleWideDesk={() => setWideDesk((wide) => !wide)}
+        onMapPreview={setDeskMapPreview}
         knownBy={knownBy}
         onKnownBy={(variety) => {
           if (variety === null) { setOnlyKnown(false); return; }
