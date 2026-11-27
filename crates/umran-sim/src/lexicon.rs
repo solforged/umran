@@ -290,6 +290,18 @@ impl Lexicon {
         kept as f32 / core.len() as f32
     }
 
+    /// Follow derivational and renewal bases so a pattern prefix is never
+    /// mistaken for a root radical.
+    pub fn root_skeleton(&self, mut id: LexemeId) -> Option<[crate::PhonemeId; 3]> {
+        loop {
+            let word = self.get(id);
+            match word.origin {
+                Origin::Derived { base, .. } | Origin::Renewed { base, .. } => id = base,
+                _ => return crate::morphology::Morphology::skeleton(&word.form),
+            }
+        }
+    }
+
     /// Whether `concept` is still dominated by the word it was founded with,
     /// a root or a word derived at founding. A renewed word keeps its old
     /// root, as French oreille keeps Latin auris, so it counts as kept.

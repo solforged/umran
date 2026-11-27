@@ -323,7 +323,8 @@ fn native_substitute(
             if !native(lexicon, base.id) {
                 return None;
             }
-            let form = variety.morphology.derive(&base.form, None, relation)?;
+            let root = lexicon.root_skeleton(base.id);
+            let form = variety.morphology.derive(&base.form, root, relation)?;
             (!lexicon.living().any(|w| w.form == form)).then_some((
                 form,
                 Origin::Derived {

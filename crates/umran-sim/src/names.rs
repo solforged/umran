@@ -56,11 +56,11 @@ const MAX_PLACE_NAME: usize = 4;
 /// the people who hold it ("the land of the Angles").
 const PLACE_KINDS: [f32; 4] = [0.15, 0.55, 0.1, 0.2];
 /// Qualities any land can be named for.
-const PLACE_QUALITIES: [&str; 10] = [
+pub(crate) const PLACE_QUALITIES: [&str; 10] = [
     "big", "small", "old", "new", "long", "wide", "black", "red", "dark", "good",
 ];
 /// Things the coast is named for.
-const COAST_THINGS: [&str; 3] = ["sea", "fish", "salt"];
+pub(crate) const COAST_THINGS: [&str; 3] = ["sea", "fish", "salt"];
 
 /// A name: its current form, what it meant when coined, and the sound
 /// laws it has undergone since.
@@ -214,11 +214,16 @@ impl Naming {
         let (form, meaning) = match self {
             Naming::People => (word("people")?, "the people".to_string()),
             Naming::Speakers => {
-                let say = word("say")?;
+                let say_id = by_id("say").ok_or_else(|| "no concept 'say'".to_string())?;
+                let say = variety
+                    .lexicon
+                    .word_for(say_id)
+                    .ok_or_else(|| "the language has no word for say".to_string())?;
+                let root = variety.lexicon.root_skeleton(say.id);
                 let form = morphology
-                    .derive(&say, None, Relation::Agent)
+                    .derive(&say.form, root, Relation::Agent)
                     .unwrap_or_else(|| {
-                        morphology.compound(&say, &word("people").unwrap_or_default())
+                        morphology.compound(&say.form, &word("people").unwrap_or_default())
                     });
                 (form, "those who speak".into())
             }
@@ -401,25 +406,32 @@ pub fn place_name(
         if id == "river"
             && let Some(name) = river
         {
-            return Some((id, name.form.clone()));
+            return Some((id, name.form.clone(), None));
         }
-        Some((id, variety.lexicon.word_for(by_id(id)?)?.form.clone()))
+        let lexeme = variety.lexicon.word_for(by_id(id)?)?;
+        Some((
+            id,
+            lexeme.form.clone(),
+            variety.lexicon.root_skeleton(lexeme.id),
+        ))
     };
-    let mut heads: Vec<(&str, Form)> = land.heads().iter().filter_map(|&id| word(id)).collect();
+    let mut heads: Vec<(&str, Form, Option<[crate::PhonemeId; 3]>)> =
+        land.heads().iter().filter_map(|&id| word(id)).collect();
     if heads.is_empty() {
         heads.extend(word("soil"));
     }
     if heads.is_empty() {
         return None;
     }
-    let (head_id, head) = heads.swap_remove(index(rng, heads.len()));
-    let things: Vec<(&str, Form)> = land
+    let (head_id, head, _) = heads.swap_remove(index(rng, heads.len()));
+    let things: Vec<(&str, Form, Option<[crate::PhonemeId; 3]>)> = land
         .things()
         .into_iter()
         .filter(|&id| id != head_id)
         .filter_map(word)
         .collect();
-    let qualities: Vec<(&str, Form)> = PLACE_QUALITIES.iter().filter_map(|&id| word(id)).collect();
+    let qualities: Vec<(&str, Form, Option<[crate::PhonemeId; 3]>)> =
+        PLACE_QUALITIES.iter().filter_map(|&id| word(id)).collect();
     let morphology = &variety.morphology;
     let meaning = |id: &str, place: bool| {
         if id == "river"
@@ -440,13 +452,14 @@ pub fn place_name(
     };
     let (form, meaning) = match weighted_index(rng, PLACE_KINDS.iter().copied()) {
         1 if !things.is_empty() || !qualities.is_empty() => {
-            let all: Vec<&(&str, Form)> = things.iter().chain(&qualities).collect();
-            let (id, modifier) = all[index(rng, all.len())];
+            let all: Vec<&(&str, Form, Option<[crate::PhonemeId; 3]>)> =
+                things.iter().chain(&qualities).collect();
+            let (id, modifier, _) = all[index(rng, all.len())];
             (morphology.compound(modifier, &head), meaning(id, false))
         }
         2 if !things.is_empty() => {
-            let (id, thing) = &things[index(rng, things.len())];
-            match morphology.derive(thing, None, Relation::Place) {
+            let (id, thing, root) = &things[index(rng, things.len())];
+            match morphology.derive(thing, *root, Relation::Place) {
                 Some(form) => (form, meaning(id, true)),
                 None => (morphology.compound(thing, &head), meaning(id, false)),
             }
@@ -933,7 +946,7 @@ mod tests {
             .unwrap();
             let head = &speech
                 .lexicon
-                .word_for(by_id("soil").unwrap())
+                .word_for(by_id("land").unwrap())
                 .unwrap()
                 .form;
             for foreign in [false, true] {

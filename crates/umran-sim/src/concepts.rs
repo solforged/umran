@@ -558,6 +558,8 @@ pub static CONCEPTS: &[Concept] = &[
     culture(Everyday, "peace", "peace", Warfare, E, UNMARKED),
     culture(Basic, "death", "death", Body, E, UNMARKED),
     culture(Basic, "dream", "dream", Body, E, COUNT),
+    culture(Basic, "head", "head", Body, E, COUNT),
+    culture(Basic, "land", "land, country", PhysicalWorld, E, COUNT),
 ];
 
 /// A built-in lookup. Runtime meanings must be resolved in their world's table.
@@ -957,5 +959,26 @@ mod tests {
     fn core_list_is_ranks_one_to_one_hundred() {
         let ranks: Vec<u8> = CONCEPTS.iter().filter_map(|c| c.stability).collect();
         assert_eq!(ranks, (1..=100).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn curated_compounds_and_namings_reference_known_concepts() {
+        for &(modifier, head, target) in crate::coinage::COMPOUNDS {
+            for id in [modifier, head, target] {
+                assert!(by_id(id).is_some(), "missing compound concept '{id}'");
+            }
+        }
+        for &id in crate::names::PLACES
+            .iter()
+            .chain(&crate::names::EPITHETS)
+            .chain(&crate::names::PLACE_QUALITIES)
+            .chain(&crate::names::COAST_THINGS)
+            .chain(&[
+                "head", "land", "soil", "heart", "people", "person", "child", "say", "wide", "big",
+                "far", "new",
+            ])
+        {
+            assert!(by_id(id).is_some(), "missing naming/renewal concept '{id}'");
+        }
     }
 }

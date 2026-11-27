@@ -63,7 +63,9 @@ use std::collections::BTreeMap;
 /// thing owned, fuse into possessive affixes, and fall silent.
 /// Revision 66 keeps a per-world concept table so the author can add
 /// meanings and give a language a word of their own.
-pub const ENGINE_REVISION: u32 = 66;
+/// Revision 67 adds head and land to the built-in meanings and passes root
+/// skeletons through purist, speaker, and place-name derivations.
+pub const ENGINE_REVISION: u32 = 67;
 /// Revision 33 replaces flat geography and its region identities with a sphere.
 /// Earlier region-targeted actions cannot be replayed on the spherical mesh.
 pub const SPHERICAL_GEOGRAPHY_REVISION: u32 = 33;

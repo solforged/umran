@@ -289,6 +289,29 @@ mod tests {
         assert_ne!(mint(42, &profile).0, mint(43, &profile).0);
     }
 
+    #[test]
+    fn cluster_and_vowel_initial_roots_fit_template() {
+        let mut profile = SoundProfile::by_id("pie-like").unwrap();
+        profile.phonotactics.onset_clusters = 0.5;
+        profile.phonotactics.open_medial = false;
+        profile.phonotactics.disyllabic_roots = 0.8;
+        for seed in 0..40 {
+            let (roots, tactics) = mint(seed, &profile);
+            for m in &roots {
+                if m.derived.is_none() {
+                    assert!(
+                        tactics.fits_root(&m.form),
+                        "seed {seed}: /{}/ rejected by fits_root",
+                        m.form.ipa()
+                    );
+                }
+            }
+        }
+        let mut vowel_only = Phonotactics::observe(std::iter::empty());
+        vowel_only.nuclei = vec![(CATALOG.id_by_ipa("a").unwrap(), 1.0)];
+        assert!(vowel_only.fits_root(&Form::from_ipa("aa").unwrap()));
+    }
+
     fn word<'a>(roots: &'a [Minted], id: &str) -> &'a Minted {
         roots
             .iter()

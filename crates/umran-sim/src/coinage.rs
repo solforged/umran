@@ -2,7 +2,6 @@
 use crate::concepts::{ConceptId, FAMILIES, by_id};
 use crate::ideas::{BUILDS, need};
 use crate::lexicon::{LexemeId, Lexicon, Origin};
-use crate::morphology::Morphology;
 use crate::rng::{index, key};
 use crate::{Form, World, WorldEvent};
 use rand::Rng;
@@ -35,7 +34,7 @@ pub struct Coinage {
 
 /// Curated semantic recipes, not freely paired words. Includes noun+noun and
 /// verb+noun ("pray-house", "write-word"); order comes from Morphology::compound.
-const COMPOUNDS: &[(&str, &str, &str)] = &[
+pub(crate) const COMPOUNDS: &[(&str, &str, &str)] = &[
     ("fire", "stone", "iron"),
     ("sun", "stone", "bronze"),
     ("iron", "person", "smith"),
@@ -100,17 +99,6 @@ fn compound(
     })
 }
 
-/// Follow derivational bases rather than treating a pattern prefix as a radical.
-fn skeleton(lexicon: &Lexicon, mut id: LexemeId) -> Option<[crate::PhonemeId; 3]> {
-    loop {
-        let word = lexicon.get(id);
-        match word.origin {
-            Origin::Derived { base, .. } | Origin::Renewed { base, .. } => id = base,
-            _ => return Morphology::skeleton(&word.form),
-        }
-    }
-}
-
 impl World {
     fn derived_coinage(&self, v: usize, concept: ConceptId, productive: bool) -> Option<Build> {
         let variety = &self.varieties[v];
@@ -129,7 +117,7 @@ impl World {
             .find_map(|(base, relation)| {
                 let (base, part) = part(&variety.lexicon, base)?;
                 let root = if productive {
-                    skeleton(&variety.lexicon, base)
+                    variety.lexicon.root_skeleton(base)
                 } else {
                     None
                 };

@@ -258,30 +258,56 @@ impl Phonotactics {
         }
     }
 
-    /// Whether `form` is a shape `root` can produce: one to three open
-    /// syllables with at most one final consonant, from this inventory.
+    /// Whether `form` is a shape `root` can produce: one to three syllables
+    /// from this inventory, using single or allowed cluster onsets (or empty
+    /// onsets when the language has no single-consonant onsets) and at most
+    /// one final coda consonant.
     pub fn fits_root(&self, form: &Form) -> bool {
-        let syllables = form.syllables();
-        let single = |list: &[(Vec<PhonemeId>, f32)], id: PhonemeId| {
-            list.iter().any(|(ids, _)| ids.as_slice() == [id])
-        };
-        let shape_ok = (1..=3).contains(&syllables.len())
-            && syllables.iter().rev().skip(1).all(|s| s.coda.is_empty())
-            && syllables.last().is_some_and(|s| s.coda.len() <= 1);
-        shape_ok
-            && form.boundaries.is_empty()
-            && (self.long_vowels > 0.0 || form.segs.iter().all(|s| !s.long))
-            && syllables.iter().all(|s| {
-                s.onset.len() == 1
-                    && single(&self.onsets, form.segs[s.onset.start].phone)
-                    && self
-                        .nuclei
-                        .iter()
-                        .any(|(id, _)| *id == form.segs[s.nucleus].phone)
-                    && s.coda
-                        .clone()
-                        .all(|i| single(&self.codas, form.segs[i].phone))
+        if !form.boundaries.is_empty()
+            || form.segs.iter().any(|s| s.tone.is_some())
+            || (self.long_vowels <= 0.0 && form.segs.iter().any(|s| s.long))
+        {
+            return false;
+        }
+        let vowels: Vec<usize> = (0..form.segs.len()).filter(|&i| form.is_vowel(i)).collect();
+        if !(1..=3).contains(&vowels.len())
+            || vowels
+                .iter()
+                .any(|&v| !self.nuclei.iter().any(|(id, _)| *id == form.segs[v].phone))
+        {
+            return false;
+        }
+        let has_single_onsets = self.onsets.iter().any(|(ids, _)| ids.len() == 1);
+        let onset_ok = |slice: &[crate::Seg], initial: bool| -> bool {
+            if slice.iter().any(|s| s.long) {
+                return false;
+            }
+            if slice.is_empty() {
+                return !has_single_onsets;
+            }
+            if slice.len() > 1 && (self.onset_clusters <= 0.0 || (!initial && self.open_medial)) {
+                return false;
+            }
+            self.onsets.iter().any(|(ids, _)| {
+                ids.len() == slice.len() && ids.iter().zip(slice).all(|(&id, s)| id == s.phone)
             })
+        };
+        if !onset_ok(&form.segs[..vowels[0]], true) {
+            return false;
+        }
+        for pair in vowels.windows(2) {
+            if !onset_ok(&form.segs[pair[0] + 1..pair[1]], false) {
+                return false;
+            }
+        }
+        let tail = &form.segs[vowels.last().unwrap() + 1..];
+        tail.is_empty()
+            || (tail.len() == 1
+                && !tail[0].long
+                && self
+                    .codas
+                    .iter()
+                    .any(|(ids, _)| ids.as_slice() == [tail[0].phone]))
     }
 }
 
