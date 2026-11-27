@@ -1238,6 +1238,8 @@ export interface Variant {
   spelled: string;
   said: string | null;
   ipa: string;
+  script?: GlyphView[];
+  scriptDirection?: ScriptDirection;
   share: number;
   class?: number;
   origin: Origin;

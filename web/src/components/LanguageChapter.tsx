@@ -229,7 +229,7 @@ export function GrammarSketch({ variety: v, ctx }: SectionProps) {
       })()}
     </section> : null}
     <h4>Not yet modelled</h4>
-    <p className="muted">Tenses beyond past and future, and agreement beyond person.</p>
+    <p className="muted">Mood, voice, and subordinate clauses.</p>
   </div>;
 }
 
@@ -337,10 +337,12 @@ function ClauseComposer({
 }) {
   const { complete } = use(EditionContext);
   const nominals = [...vocab.pronouns, ...vocab.nouns];
-  const defaultSubj = vocab.pronouns[0]?.concept ?? vocab.nouns[0]?.concept ?? "person";
-  const defaultObj = vocab.nouns[0]?.concept ?? vocab.pronouns[1]?.concept ?? "water";
-  const defaultVerb = vocab.verbs[0]?.concept ?? "see";
-  const defaultMod = vocab.modifiers[0]?.concept ?? "";
+  const prefer = (pool: VocabOption[], wants: string[], fallback: string) =>
+    wants.find((id) => pool.some((item) => item.concept === id)) ?? pool[0]?.concept ?? fallback;
+  const defaultSubj = prefer(nominals, ["person", "1sg", "child", "chief", "dog"], "person");
+  const defaultObj = prefer(vocab.nouns, ["dog", "water", "fish", "house", "stone", "fire"], vocab.pronouns[1]?.concept ?? "water");
+  const defaultVerb = prefer(vocab.verbs, ["see", "give", "know", "eat", "make", "go"], "see");
+  const defaultMod = prefer(vocab.modifiers, ["good", "big", "new", "old"], "");
 
   const [kind, setKind] = useState<ClauseKind>("transitive");
   const [tense, setTense] = useState<ClauseTense>("past");
@@ -652,9 +654,12 @@ function GrammarCategory({ category, variety, ctx }: SectionProps & { category: 
   const markers = variety.grammar.markers.filter((marker) => marker.category === category.category);
   const current = markers.filter((marker) => marker.retired === null);
   const retired = markers.filter((marker) => marker.retired !== null).sort((a, b) => a.retired! - b.retired!);
+  const unmarkedOnly = category.contrastRetention === 0 && current.length > 0 && current.every((m) => m.kind === "none");
   return <section className="grammar-category">
     <h5>{category.label}</h5>
-    <p>{category.description} {category.eligible} {category.eligible === 1 ? "word" : "words"} can take this category. In {Math.round(category.howSynthetic * 100)}% of uses, it is distinguished within one word; in {Math.round(category.contrastRetention * 100)}% of uses, it remains <Explained term="grammatical contrast">audibly distinct</Explained>, including separate grammatical words.</p>
+    <p>{category.description} {category.eligible} {category.eligible === 1 ? "word" : "words"} can take this category. {unmarkedOnly
+      ? "At present it carries no overt mark."
+      : <>In {Math.round(category.howSynthetic * 100)}% of uses, it is distinguished within one word; in {Math.round(category.contrastRetention * 100)}% of uses, it remains <Explained term="grammatical contrast">audibly distinct</Explained>, including separate grammatical words.</>}</p>
     <h6 className="grammar-story-heading">How the marking changed</h6>
     <Pending reading={ctx.engine}><GrammarStoryList category={category} variety={variety} ctx={ctx} /></Pending>
     <h6>Current inventory</h6>
@@ -671,18 +676,21 @@ function GrammarStoryList({ category, variety, ctx }: SectionProps & { category:
   const events: { generation: number; key: string; text: ReactNode }[] = [];
   for (const marker of story.markers) {
     const first = marker.forms[0];
+    const label = marker.kind === "none"
+      ? <span>Unmarked (∅)</span>
+      : first ? <EvidenceForm form={first.form} /> : <span>Marker {marker.marker}</span>;
     events.push({ generation: marker.born, key: `${marker.marker}:born`, text: <>
       {marker.source ? <>{ctx.link({ kind: "word", variety: variety.id, concept: marker.source.concept }, <EvidenceForm form={marker.source.form} />)} “{marker.source.gloss}” → </> : null}
-      {first ? <EvidenceForm form={first.form} /> : <span>Marker {marker.marker}</span>}, {marker.kind === "none" ? "no overt marker" : marker.kind === "particle" ? "a separate grammatical word" : marker.kind === "pattern" ? "a vowel pattern" : "a bound marker"}.
+      {label}, {marker.kind === "none" ? "no overt marker" : marker.kind === "particle" ? "a separate grammatical word" : marker.kind === "pattern" ? "a vowel pattern" : "a bound marker"}.
       {first ? <> <ChangeCauseText cause={first.cause} ctx={ctx} />.</> : null}
     </> });
     marker.forms.slice(1).forEach((point, i) => events.push({ generation: point.generation, key: `${marker.marker}:form:${i}`, text: <>
       <EvidenceForm form={marker.forms[i].form} /> → <EvidenceForm form={point.form} />. <ChangeCauseText cause={point.cause} ctx={ctx} />.
     </> }));
     marker.shares.forEach((point, i) => events.push({ generation: point.generation, key: `${marker.marker}:share:${i}`, text: <>
-      Marker {marker.marker}{first ? <> (<EvidenceForm form={first.form} />)</> : null}: {Math.round(point.share * 100)}% of uses in this category.
+      {label}: {Math.round(point.share * 100)}% of uses in this category.
     </> }));
-    if (marker.retired !== null) events.push({ generation: marker.retired, key: `${marker.marker}:retired`, text: <>Marker {marker.marker}{first ? <> (<EvidenceForm form={first.form} />)</> : null} retired; its dated forms are kept in the appendix.</> });
+    if (marker.retired !== null) events.push({ generation: marker.retired, key: `${marker.marker}:retired`, text: <>{label} retired; its dated forms are kept in the appendix.</> });
   }
   events.sort((a, b) => a.generation - b.generation);
   return events.length ? <ol className="history grammar-story">{events.map((event) => <li key={event.key}><span className="gen">{event.generation * YEARS}</span><span>{event.text}</span></li>)}</ol> : <p className="muted small">No dated marker story is recorded.</p>;
@@ -691,7 +699,9 @@ function GrammarStoryList({ category, variety, ctx }: SectionProps & { category:
 function GrammarInventoryMarker({ marker: m, variety, ctx }: { marker: GrammarMarker; variety: number; ctx: ChapterContext }) {
   const alternants = [...new Set(m.alternants?.map((form) => form.spelled).filter((spelled) => spelled !== m.spelled))];
   return <li>
-    <span className="word">{m.spelled || "∅"}</span>{m.said !== null ? <> · said <span className="word">{m.said}</span></> : null} <span className="ipa">/{m.ipa}/</span>
+    {m.kind === "none"
+      ? <span className="word">Unmarked (∅)</span>
+      : <><span className="word">{m.spelled || "∅"}</span>{m.said !== null ? <> · said <span className="word">{m.said}</span></> : null}{m.ipa ? <> <span className="ipa">/{m.ipa}/</span></> : null}</>}
     {alternants.length ? <> · by vowel harmony also {alternants.join(", ")}</> : null} · {m.kind === "pattern" ? <>vowel pattern <span className="ipa">{m.template}</span></> : m.kind === "none" ? "no overt marker" : m.kind === "particle" ? <Explained term="particle">separate word {m.side === "prefix" ? "before" : "after"} the stem</Explained> : <Explained term="affix">{m.side === "prefix" ? "prefix" : "suffix"}</Explained>}, {Math.round(m.share * 100)}% of uses; {m.scope === "pronouns" ? "on pronouns only" : <Explained term="productive">{m.productive ? "used to form new words in this category" : "not used to form new words in this category"}</Explained>}.
     {" "}Since {year(m.born)}{m.retired !== null ? `; retired in ${year(m.retired)}` : ""}.
     {m.origin.kind === "grammaticalized" ? <> From {ctx.link({ kind: "word", variety, concept: m.origin.concept }, `“${m.origin.gloss}”`)} through <Explained term="grammaticalization">grammaticalization</Explained>.</> : m.origin.kind === "imported" ? <> Imported from {language(m.origin.from, ctx)}.</> : m.origin.kind === "fused" ? <> Through <Explained term="fusion">fusion</Explained> from a <Explained term="particle">particle</Explained>.</> : m.origin.kind === "authored" ? " The author’s affix, given at founding." : " Founding marker."}

@@ -504,7 +504,7 @@ export function describe(id: string, overview: Overview, title: string | null, a
     .map((c) => ({ name: c.name, family: overview.varieties[c.variety].family, region: c.region, lands: c.lands }));
   return {
     id,
-    title: title ?? worldName(overview) ?? "Unknown waters",
+    title: title ?? worldName(overview) ?? "A new world",
     named: title != null,
     author: author ?? undefined,
     subtitle: last?.text ?? "Nothing is written yet",

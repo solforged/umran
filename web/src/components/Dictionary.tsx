@@ -1,4 +1,4 @@
-import { Fragment, use, useEffect, useMemo, useRef, type MouseEvent, type ReactNode } from "react";
+import { Fragment, use, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { ReadEngine, LexiconForm, LexiconRow } from "../model";
 import { Select } from "./Phrase";
 
@@ -162,6 +162,8 @@ interface Shown { row: LexiconRow; dominantMatched: boolean; matchingForms: Lexi
 /// from before reading them one by one. Under a search or origin filter
 /// only the matching forms appear, competing words among them.
 function FieldMap({ shown, filtered, concept, onOpen, onPreview }: { shown: Shown[]; filtered: boolean; concept: string | null; onOpen: (concept: string) => void; onPreview?: (concept: string | null) => void }) {
+  const [showGloss, setShowGloss] = useState(true);
+  const shortGloss = (gloss: string) => gloss.split(",")[0].replace(/\s*\([^)]*\)\s*$/, "").trim();
   const chips = shown.flatMap(({ row, dominantMatched, matchingForms }) => [
     ...(!filtered || dominantMatched ? [{ row, form: row, competing: false }] : []),
     ...matchingForms.map((form) => ({ row, form, competing: true })),
@@ -181,6 +183,12 @@ function FieldMap({ shown, filtered, concept, onOpen, onPreview }: { shown: Show
   };
   const origin = (form: LexiconForm) => form.origin.kind === "borrowed" || form.origin.kind === "kept" ? `${ORIGIN_NAME[form.origin.kind]} from ${form.origin.from}` : ORIGIN_NAME[form.origin.kind];
   return <div className="field-map" role="list" aria-label="Words by semantic field" onMouseLeave={() => onPreview?.(concept)}>
+    <div className="field-map-bar">
+      <label className="check small">
+        <input type="checkbox" checked={showGloss} onChange={(e) => setShowGloss(e.target.checked)} />
+        Show meanings
+      </label>
+    </div>
     {ordered.map(([field, group]) => <div className="field-map-row" role="listitem" key={field}>
       <h5>{field} <span className="muted">{group.chips.length}</span>{tally(group.chips.map((chip) => chip.form)) ? <small className="muted">{tally(group.chips.map((chip) => chip.form))}</small> : null}</h5>
       <div className="field-map-words">
@@ -194,7 +202,7 @@ function FieldMap({ shown, filtered, concept, onOpen, onPreview }: { shown: Show
           onMouseEnter={() => onPreview?.(row.concept)}
           onFocus={() => onPreview?.(row.concept)}
           onClick={() => onOpen(row.concept)}
-        >{form.said ?? form.spelled}</button>)}
+        ><span>{form.said ?? form.spelled}</span>{showGloss ? <small className="word-chip-gloss">{shortGloss(row.gloss)}</small> : null}</button>)}
       </div>
     </div>)}
     {!ordered.length ? <p className="muted pad">No words match.</p> : null}

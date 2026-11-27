@@ -319,7 +319,7 @@ export function Pedia({
               </li>
             ))}
           </ol>
-      {!visible ? activeDigest : null}
+      {!visible && (focus.kind === "world" || focus.kind === "history") ? activeDigest : null}
       <FolioContext.Provider value={folio}>
         <article className="card" key={cardKey}>
           <CardToolsContext.Provider value={!["world", "history", "event", "word"].includes(focus.kind) ? <div className="card-reading-tools">
@@ -383,7 +383,6 @@ export function Pedia({
                   ))}
                 </div>
               </header>
-              {activeDigest}
               <div className="folio-page card" data-switch={switchingLeaf || undefined} role="tabpanel" id={`${folioId}-page`} aria-labelledby={`${folioId}-${renderedLeaf}`} tabIndex={0} ref={setPage} onScroll={(e) => readingPositions.current.set(`${cardKey}:${renderedLeaf}`, e.currentTarget.scrollTop)} />
             </section>,
             folioHost,
@@ -1245,16 +1244,40 @@ function ChronicleFilters({ view, update, overview, sounds = false }: {
 }) {
   return <div className="chronicle-tools">
     <label className="chronicle-search">Search the chronicle<input type="search" value={view.query} onChange={(e) => update({ query: e.target.value })} placeholder="A name, a word, a journey…" /></label>
-    <Popover label="Entries to show" trigger={(props) => <button type="button" className="phrase" {...props}>Show {view.group.toLowerCase()}</button>}>
-      {(close) => <>{HISTORY_GROUPS.map((group) => <button type="button" key={group} aria-pressed={view.group === group} onClick={() => { update({ group }); close(); }}>{group}</button>)}</>}
-    </Popover>
-    <Popover label="Chronicle order" trigger={(props) => <button type="button" className="phrase" {...props}>{view.order === "newest" ? "Latest first" : "From the beginning"}</button>}>
-      {(close) => <>{(["newest", "oldest"] as const).map((order) => <button type="button" key={order} aria-pressed={view.order === order} onClick={() => { update({ order }); close(); }}>{order === "newest" ? "Latest first" : "From the beginning"}</button>)}</>}
-    </Popover>
-    {sounds ? <Popover label="Sound changes to show" trigger={(props) => <button type="button" className="phrase" {...props}>Sounds: {view.sounds === "all" ? "every language" : view.sounds === "none" ? "none" : overview.varieties[view.sounds]?.name ?? "not yet born"}</button>}>
-      {(close) => <><button type="button" onClick={() => { update({ sounds: "all" }); close(); }}>Every language</button><button type="button" onClick={() => { update({ sounds: "none" }); close(); }}>Leave them out</button>
-        {overview.varieties.map((v) => <button type="button" key={v.id} onClick={() => { update({ sounds: v.id }); close(); }}>{v.name} and its ancestors</button>)}</>}
-    </Popover> : null}
+    <label>
+      Show
+      <Select
+        label="Entries to show"
+        value={view.group}
+        options={HISTORY_GROUPS.map((group) => ({ value: group, label: group }))}
+        onChange={(group) => update({ group })}
+      />
+    </label>
+    <label>
+      Order
+      <Select<"newest" | "oldest">
+        label="Chronicle order"
+        value={view.order}
+        options={[
+          { value: "newest", label: "Latest first" },
+          { value: "oldest", label: "From the beginning" },
+        ]}
+        onChange={(order) => update({ order })}
+      />
+    </label>
+    {sounds ? <label>
+      Sound changes
+      <Select<string>
+        label="Sound changes to show"
+        value={String(view.sounds)}
+        options={[
+          { value: "all", label: "Every language" },
+          { value: "none", label: "Leave them out" },
+          ...overview.varieties.map((v) => ({ value: String(v.id), label: `${v.name} and its ancestors` })),
+        ]}
+        onChange={(next) => update({ sounds: next === "all" || next === "none" ? next : Number(next) })}
+      />
+    </label> : null}
   </div>;
 }
 
@@ -1473,6 +1496,19 @@ function WorldCard({ context }: { context: Context }) {
     ) : null}
     {subjectDecisions({ kind: "world" }, context)}
     <FrontispiecePeoples peoples={peoples} context={context} />
+    {spoken.length > 0 ? (
+      <section className="frontispiece-languages" aria-label="Living languages">
+        <h3>Living languages</h3>
+        {spoken.length <= 12 ? (
+          <ul className="frontispiece-peoples">{spoken.map((v) => <li key={v.id}><LanguageLink variety={v.id} context={context} /></li>)}</ul>
+        ) : (
+          <details className="frontispiece-all-peoples">
+            <summary>All {spoken.length} living languages</summary>
+            <ul className="frontispiece-peoples">{spoken.map((v) => <li key={v.id}><LanguageLink variety={v.id} context={context} /></li>)}</ul>
+          </details>
+        )}
+      </section>
+    ) : null}
     <Leaf id="crafts" title="Crafts" summary={<p>{crafts.length ? <Joined items={crafts} link={(craft) => <CraftLink craft={craft.id} context={context} />} /> : <span className="muted">No people has a craft yet.</span>}</p>}>
       <table className="peoples"><thead><tr><th>Craft</th><th>First held</th><th>Holders</th></tr></thead><tbody>
         {overview.crafts.map((craft) => <tr key={craft.id}><th scope="row"><CraftLink craft={craft.id} context={context} /></th>
@@ -1799,7 +1835,17 @@ function PeopleCard({ c, context }: { c: Community; context: Context }) {
       <section className="people-land">
         <h3>{phrases.land}</h3>
         <p>{phrases.homeland} <LandLink region={c.region} context={context} />, {terrain(c.region, context)}.</p>
-        <p>Lands: <Joined items={c.lands} link={(region) => <LandLink region={region} context={context} />} />.</p>
+        {c.lands.length <= 6 ? (
+          <p>Lands: <Joined items={c.lands} link={(region) => <LandLink region={region} context={context} />} />.</p>
+        ) : (
+          <>
+            <p>Lands ({c.lands.length}): <Joined items={c.lands.slice(0, 5)} link={(region) => <LandLink region={region} context={context} />} />.</p>
+            <details className="people-lands-more">
+              <summary>and {c.lands.length - 5} more lands</summary>
+              <p><Joined items={c.lands.slice(5)} link={(region) => <LandLink region={region} context={context} />} />.</p>
+            </details>
+          </>
+        )}
       </section>
       <section>
         <h3>{phrases.livelihood}</h3>
@@ -2293,7 +2339,7 @@ function WordCard({ variety, concept, context }: { variety: number; concept: str
           </ul>
         </>
       ) : null}
-      <StoryLeaf title="The chronicle of this word" annals={wordStory} context={context} />
+      <StoryLeaf title="Related chronicle entries" annals={wordStory} context={context} />
     </>
   );
 }

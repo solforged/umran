@@ -781,6 +781,7 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
       const founder = drawFounder(catalog, nextKey.current++, land.id);
       setFounders((all) => [...all, founder]);
       setSelected(founder.key);
+      setFocus(land.id);
       return;
     }
     if (count < 2 || group.sites.length !== count) return;
@@ -793,6 +794,30 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
     });
     setFounders((all) => [...all, first, ...members]);
     setSelected(first.key);
+    setFocus(group.sites[0]);
+  };
+  const suggestHomeland = () => {
+    if (!map) return;
+    const occupiedRegions = new Set(founders.map((f) => f.region).filter((r): r is number => r !== null));
+    const riverRegions = new Set(map.rivers.flatMap((r) => r.course));
+    const candidates = map.regions
+      .filter((r) => r.terrain !== "sea" && !occupiedRegions.has(r.id))
+      .map((r) => ({
+        id: r.id,
+        score:
+          (r.terrain === "plains" ? 4 : r.terrain === "forest" || r.terrain === "steppe" ? 2 : 0)
+          + (r.coastal ? 3 : 0)
+          + (riverRegions.has(r.id) ? 3 : 0)
+          + (!r.island ? 1 : 0),
+      }))
+      .sort((a, b) => b.score - a.score || a.id - b.id);
+    if (!candidates.length) return;
+    const top = candidates.slice(0, Math.min(12, candidates.length));
+    const at = top.findIndex((c) => c.id === inspected);
+    const chosen = top[(at + 1) % top.length].id;
+    setInspected(chosen);
+    setFocus(chosen);
+    setInspection(null);
   };
   const addHere = () => {
     if (!land || !currentBuild || available < 1 || occupied) return;
@@ -926,7 +951,8 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
           {current && people && current.region !== land.id && !occupied ? <button type="button" className="link founding-move" disabled={!currentBuild}
             onClick={() => update(current.key, { region: land.id })}><LocateFixed size={13} aria-hidden="true" /> Move the {nameOf(people.id)} here</button> : null}
         </div> : null}
-      </section> : <p className="founding-invitation">Select a land on the chart.</p>}
+      </section> : <p className="founding-invitation">Select a land on the chart, or <button type="button" className="link" onClick={suggestHomeland}>let the world suggest a fertile homeland</button>.</p>}
+      {land ? <p className="founding-invitation"><button type="button" className="link" onClick={suggestHomeland}>Try another fertile homeland</button></p> : null}
     </>;
   } else if (step === "peoples") {
     plate = founders.length ? <>
@@ -1098,7 +1124,7 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
           </div>
           <div className="founding-speech-actions">
             <button type="button" className="link" title="Draw a new vocabulary and names" onClick={() => { const seed = randomSeed(); update(speechOwner.key, { seed, design: speechOwner.preset === null ? speechOwner.design : redesign(speechOwner, presetDesign(speechOwner.preset, seed)) }); }}>Draw other words</button>
-            <button type="button" className="link" onClick={() => setAdjusting(speechOwner.key)}>Shape the sounds by hand…</button>
+            <button type="button" className="link" onClick={() => setAdjusting(speechOwner.key)}>Shape sounds and grammar by hand…</button>
           </div>
           <section className="founding-grammar">
             <h4>Grammar</h4>
@@ -1156,7 +1182,7 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
       </div>
       <label className="check founding-own-laws">
         <input type="checkbox" checked={ownLaws} onChange={(event) => setOwnLaws(event.currentTarget.checked)} />
-        <span>Only the sound laws I write. <small>The world draws no <Explained term="sound law">sound law</Explained> of its own and no tones arise, so each language changes its sounds by your laws alone. Words are still coined, borrowed, and replaced, and this cannot be changed once the years begin.</small></span>
+        <span>Only the sound laws I write. <small>The world draws no <Explained term="sound law">sound law</Explained> of its own and no tones arise, so each language changes its sounds by your laws alone. Words are still coined, borrowed, and replaced, and you can change the pace later through Decide.</small></span>
       </label>
       <p className="founding-seed">Seed <code>{worldSeed}</code> · {catalog.mapSizes.find((choice) => choice.id === size)?.name} world</p>
     </section>;
@@ -1214,7 +1240,7 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
               setDetent((current) => current === "peek" ? "half" : current);
             }
           }} /> : <p className="founding-drawing">Drawing the coasts…</p>}
-        {chartReady && !forming ? <MapInspector container={mapContainer} inspection={inspection} map={map} overview={overview} generation={0} selectedVariety={people?.variety} riverNames={riverNames} lakeNames={lakeNames} pinnable={false} /> : null}
+        {chartReady && !forming && step !== "homeland" && (founders.length > 0 || step !== "world") ? <MapInspector container={mapContainer} inspection={inspection} map={map} overview={overview} generation={0} selectedVariety={people?.variety} riverNames={riverNames} lakeNames={lakeNames} pinnable={false} /> : null}
         {hint ? <p className={moving !== null || adding ? "map-hint founding-moving" : "map-hint"}>{hint}</p> : null}
       </section>
 
@@ -1232,8 +1258,11 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
           : "A world before its first peoples."}</span>
         {step === "title"
           ? <button type="button" className="primary begin" disabled={!canBegin} onClick={begin}><Feather size={18} aria-hidden="true" /> {years === 0 ? "Open at year 0" : "Write the chronicle"}</button>
-          : <button type="button" className="primary founding-next" disabled={!reachable(STEPS[stepIndex + 1].id)} onClick={() => go(STEPS[stepIndex + 1].id)}>
-            {STEPS[stepIndex].next} <ArrowRight size={16} aria-hidden="true" /></button>}
+          : step === "peoples" && founders.length === 0
+            ? <button type="button" className="primary founding-next" disabled={!land || !currentBuild || occupied || (settling !== "one" && group.sites.length !== count)} onClick={found}>
+              {settling === "one" ? "Settle them here" : "Settle them"} <ArrowRight size={16} aria-hidden="true" /></button>
+            : <button type="button" className="primary founding-next" disabled={!reachable(STEPS[stepIndex + 1].id)} onClick={() => go(STEPS[stepIndex + 1].id)}>
+              {STEPS[stepIndex].next} <ArrowRight size={16} aria-hidden="true" /></button>}
       </footer>
       </Sheet>
       {adjustingFounder ? <Modal open wide title="Shape their sounds" onClose={() => setAdjusting(null)}>

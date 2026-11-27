@@ -5,6 +5,7 @@ import { initSync } from "../web/src/wasm/umran_web";
 import { ActionDialog } from "../web/src/components/ActionDialog";
 import { WordDecision } from "../web/src/components/AuthorDecisions";
 import { GrammarSketch, ScriptSection, type ChapterContext } from "../web/src/components/LanguageChapter";
+import { plainTitle } from "../web/src/components/Modal";
 import { Sample } from "../web/src/components/Sample";
 import { quietLine, quietRuns, quietSummary, spanSummary, speechLine, type EraYear } from "../web/src/eras";
 import type { Annal, Catalog, Overview, ReadEngine, Variety } from "../web/src/model";
@@ -212,5 +213,25 @@ describe("what-if decisions, simulation pace, and word builder", () => {
     expect(sampleHtml).toContain("erg");
     expect(sampleHtml).toContain("pl");
     expect(sampleHtml).toContain("script-glyph");
+  });
+
+  test("plainTitle skips boxed drop-caps for one-letter articles and unmarked categories omit empty slashes", () => {
+    expect(plainTitle("A sound change")).toBe(true);
+    expect(plainTitle("Found a script")).toBe(false);
+    const unmarkedVariety = {
+      grammar: {
+        order: "SVO", marking: "order", possessor: "before", sample: null, classes: [], pronounCase: "none", possessive: "none",
+        agreement: { role: "subject", stage: "none", proDrop: false, side: "prefix", since: null, cells: [], history: [] },
+        objectAgreement: { role: "object", stage: "none", proDrop: false, side: "suffix", since: null, cells: [], history: [] },
+        possessorAgreement: { role: "possessor", stage: "none", proDrop: false, side: "suffix", since: null, cells: [], history: [] },
+        categories: [{ category: "future", label: "Future", description: "Future time.", eligible: 12, howSynthetic: 0, contrastRetention: 0 }],
+        markers: [{ id: 1, category: "future", spelled: "", ipa: "", said: null, kind: "none", side: "suffix", share: 1, productive: true, born: 0, retired: null, history: [], origin: { kind: "founding" } }],
+      }, pronouns: [],
+    } as unknown as Variety;
+    const html = renderToStaticMarkup(<GrammarSketch variety={unmarkedVariety} ctx={{} as ChapterContext} />);
+    expect(html).toContain("Unmarked (∅)");
+    expect(html).not.toContain("//");
+    expect(html).toContain("At present it carries no overt mark.");
+    expect(html).not.toContain("Tenses beyond past and future");
   });
 });

@@ -853,7 +853,8 @@ export function weatherZoneLabel(id: number, overview: Overview, map: WorldMap):
     : distanceKm < 100 ? "heart"
     : `${north > Math.abs(east) / 2 ? "north" : north < -Math.abs(east) / 2 ? "south" : ""}${Math.abs(east) > Math.abs(north) / 2 ? (east > 0 ? "-east" : "-west") : ""}`.replace(/^-/, "");
   const continent = overview.continents.find((c) => c.landmass === mass.id)?.name?.name;
-  return continent ? `The weather of ${continent}'s ${side}` : `The weather of an unnamed land's ${side}`;
+  return continent ? `The weather of ${continent}’s ${side}`
+    : side === "lands" ? "The weather of unnamed lands" : `The weather of the ${side} of an unnamed land`;
 }
 
 export function cityLabel(overview: Overview, map: WorldMap, city: Overview["cities"][number]): string {

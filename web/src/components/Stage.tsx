@@ -530,7 +530,9 @@ export function Stage({
       };
       if (liftedSettlement.closing) { afterLift.current = null; open(); }
       else liftThen(open, document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    } else { liftThen(() => onDialog(kind, draft), document.activeElement instanceof HTMLElement ? document.activeElement : null); }
+    } else {
+      onDialog(kind, draft);
+    }
   };
   const reconsider = (annal: Annal) => {
     if (!annal.settlement || !annal.before) return;
@@ -540,7 +542,7 @@ export function Stage({
   };
   const openIndex = () => {
     halt();
-    liftThen(() => setIndexOpen(true), document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setIndexOpen(true);
   };
   useEffect(() => {
     if (!playing) return;

@@ -4,6 +4,7 @@ import { YEARS } from "../model";
 import type { ParadigmView } from "./LanguageChapter";
 import { Pending } from "./Pending";
 import { ChangeCauseText, EvidenceForm } from "./LifeRibbon";
+import { ScriptGlyphs } from "./ScriptText";
 import { EditionContext } from "../edition";
 
 interface GlossProps {
@@ -66,11 +67,16 @@ function Gloss({
       <h3>{detail.gloss}</h3>
       {trail ? <LoanRoad trail={trail} variety={variety} overview={overview} renderLink={renderLink} /> : null}
       {detail.variants.map((v, i) => {
-        const extensions = i === 0 ? life?.holders.at(-1)?.forms.filter((point) => point.cause.kind === "extended") ?? [] : [];
+        const extensions = i === 0 ? life?.holders.at(-1)?.forms.filter((point) => point.cause.kind === "extended" && point.cause.from !== detail.concept) ?? [] : [];
         return (
         <section key={i} className="variant">
           <div className="variant-head">
             <span className="word big">{v.spelled}</span>
+            {v.script?.length ? (
+              <span className="variant-script" aria-label="In its script">
+                <ScriptGlyphs glyphs={v.script} direction={v.scriptDirection} className="script-line-large" />
+              </span>
+            ) : null}
             {v.said !== null ? <span> <span className="muted">· said</span> <span className="word">{v.said}</span></span> : null}
             <span className="ipa">/{v.ipa}/</span>
             {detail.variants.length > 1 ? (

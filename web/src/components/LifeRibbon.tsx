@@ -24,7 +24,8 @@ export function sameOccurrence(a: LawOccurrenceRef | null, b: LawOccurrenceRef):
 }
 
 export function EvidenceForm({ form }: { form: FormView }) {
-  return <><span className="word">{form.spelled || "∅"}</span> <span className="ipa">/{form.ipa}/</span></>;
+  return form.ipa ? <><span className="word">{form.spelled || "∅"}</span> <span className="ipa">/{form.ipa}/</span></>
+    : <span className="word">{form.spelled || "∅"}</span>;
 }
 
 export function ChangeCauseText({ cause, ctx }: { cause: ChangeCause | { kind: "analogy" }; ctx: Pick<ChapterContext, "overview" | "link"> }) {
