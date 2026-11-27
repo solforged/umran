@@ -784,6 +784,22 @@ impl Bench {
                     })
                     .unwrap_or(world.communities[c].variety)
             };
+            let speakers_of = |target: usize| -> Vec<usize> {
+                world.events[..decision.events.start]
+                    .iter()
+                    .filter_map(|(_, event)| match event {
+                        WorldEvent::Found { community } => Some(*community),
+                        WorldEvent::Split { daughter, .. } => Some(*daughter),
+                        _ => None,
+                    })
+                    .filter(|&c| {
+                        spoken(c) == target
+                            && !world.events[..decision.events.start].iter().any(
+                                |(_, event)| matches!(event, WorldEvent::Ended { community, .. } if *community == c),
+                            )
+                    })
+                    .collect()
+            };
             let (kind, text, people, variety) = match action {
                 Action::Found { .. } | Action::FoundRelated { .. } => {
                     let c = decision
@@ -901,26 +917,14 @@ impl Bench {
                         .expect("applied catalog law exists")
                         .label;
                     (
-                    "law",
-                    format!(
-                        "The author chose this sound change for *{}*: “{label}”.",
-                        world.varieties[*variety].title(world.varieties[*variety].name.form_at(generation)),
-                    ),
-                    world.events[..decision.events.start]
-                        .iter()
-                        .filter_map(|(_, event)| match event {
-                            WorldEvent::Found { community } => Some(*community),
-                            WorldEvent::Split { daughter, .. } => Some(*daughter),
-                            _ => None,
-                        })
-                        .filter(|&c| {
-                            spoken(c) == *variety
-                                && !world.events[..decision.events.start].iter().any(
-                                    |(_, event)| matches!(event, WorldEvent::Ended { community, .. } if *community == c),
-                                )
-                        })
-                        .collect(),
-                    Some(*variety),
+                        "law",
+                        format!(
+                            "The author chose this sound change for *{}*: “{label}”.",
+                            world.varieties[*variety]
+                                .title(world.varieties[*variety].name.form_at(generation)),
+                        ),
+                        speakers_of(*variety),
+                        Some(*variety),
                     )
                 }
                 Action::Authored { variety, law } => (
@@ -931,13 +935,7 @@ impl Bench {
                             .title(world.varieties[*variety].name.form_at(generation)),
                         law.title
                     ),
-                    world
-                        .communities
-                        .iter()
-                        .enumerate()
-                        .filter(|(c, _)| spoken(*c) == *variety)
-                        .map(|(c, _)| c)
-                        .collect(),
+                    speakers_of(*variety),
                     Some(*variety),
                 ),
                 Action::Temper {
@@ -988,7 +986,7 @@ impl Bench {
                         world.varieties[*variety]
                             .title(world.varieties[*variety].name.form_at(generation)),
                     ),
-                    Vec::new(),
+                    speakers_of(*variety),
                     Some(*variety),
                 ),
                 Action::Run { .. } => unreachable!("runs are not decisions"),
@@ -5539,8 +5537,8 @@ fn grammar_origin_view(world: &World, variety: usize, marker: &GrammarMarker) ->
             source_form,
         } => GrammarOriginView::Grammaticalized {
             source: source.0,
-            concept: CONCEPTS[concept.0 as usize].id.as_ref(),
-            gloss: CONCEPTS[concept.0 as usize].gloss.as_ref(),
+            concept: world.concepts[*concept].id.to_string(),
+            gloss: world.concepts[*concept].gloss.to_string(),
             source_form: grammar_form_view(v, source_form, marker.born),
         },
         MarkerOrigin::Fused { particle } => GrammarOriginView::Fused {
@@ -6309,8 +6307,8 @@ enum GrammarOriginView {
     Authored,
     Grammaticalized {
         source: u32,
-        concept: &'static str,
-        gloss: &'static str,
+        concept: String,
+        gloss: String,
         source_form: GrammarFormView,
     },
     Fused {

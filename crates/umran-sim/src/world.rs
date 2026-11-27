@@ -3723,10 +3723,15 @@ impl World {
         )
     }
 
+    /// The adapted form of `community`'s name as `by`'s language hears it.
+    pub fn exonym_form(&self, ear: &Adapter, community: usize, by: usize) -> Form {
+        let mut rng = stream(self.seed, &[key("exonym"), community as u64, by as u64]);
+        ear.adapt(&self.communities[community].name.form, 0.0, &mut rng)
+    }
+
     /// `exonym`, with the ear of `by`'s language already built.
     pub fn exonym_heard(&self, ear: &Adapter, community: usize, by: usize) -> String {
-        let mut rng = stream(self.seed, &[key("exonym"), community as u64, by as u64]);
-        let heard = ear.adapt(&self.communities[community].name.form, 0.0, &mut rng);
+        let heard = self.exonym_form(ear, community, by);
         self.variety_of(by).title(&heard)
     }
 

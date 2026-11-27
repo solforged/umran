@@ -724,6 +724,8 @@ impl Class {
                 "affricate" => set(&mut c.manner, Manner::Affricate, &term)?,
                 "approximant" => set(&mut c.manner, Manner::Approximant, &term)?,
                 "lateral" => set(&mut c.manner, Manner::Lateral, &term)?,
+                "lateral-fricative" => set(&mut c.manner, Manner::LateralFricative, &term)?,
+                "lateral-affricate" => set(&mut c.manner, Manner::LateralAffricate, &term)?,
                 "implosive" => set(&mut c.manner, Manner::Implosive, &term)?,
                 "ejective" => set(&mut c.manner, Manner::Ejective, &term)?,
                 "voiced" => set(&mut c.voiced, true, &term)?,
@@ -1967,6 +1969,13 @@ mod tests {
         }
         assert!(writable > 0, "no catalog law can be written again");
         println!("{writable} of {} catalog laws read back", catalog.len());
+        // Lateral fricatives and affricates round-trip through writable_source.
+        let lateral = catalog
+            .iter()
+            .find(|law| law.id == "lateral-affricate-loss")
+            .expect("lateral-affricate-loss catalog law");
+        assert!(lateral.writable_source().is_some());
+        assert!(parse("Lateral", "[lateral-fricative] > l").law.is_some());
         // A recipe whose stored rules no longer match its text is not offered.
         let mut edited = written.clone();
         edited.source = "p > b / _ #\nstress > penult".into();

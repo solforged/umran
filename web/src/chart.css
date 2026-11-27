@@ -406,7 +406,7 @@
   width: 4.53em;
   height: 0.8em;
   background: currentColor;
-  mask: url("/src/assets/wordmark-mask.svg") center / contain no-repeat;
+  mask: url("./assets/wordmark-mask.svg") center / contain no-repeat;
 }
 :root .brand-name > span {
   position: absolute;

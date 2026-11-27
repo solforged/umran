@@ -262,7 +262,14 @@ class World implements Engine {
     const encoded = point ? JSON.stringify(point) : "";
     const key = `${telling}:${encoded}`;
     let reading = this.readings.get(key);
-    if (!reading) { reading = new Reading(this, { telling, point: encoded }); this.readings.set(key, reading); }
+    if (reading) {
+      this.readings.delete(key);
+      this.readings.set(key, reading);
+      return reading;
+    }
+    if (this.readings.size >= 16) this.readings.delete(this.readings.keys().next().value!);
+    reading = new Reading(this, { telling, point: encoded });
+    this.readings.set(key, reading);
     return reading;
   }
   /// The land never changes with history, so it is drawn once per world.

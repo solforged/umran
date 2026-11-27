@@ -230,7 +230,7 @@ pub(crate) struct DoctrineAnnal {
 
 #[derive(Clone, PartialEq, Serialize)]
 pub(crate) struct TabooAnnal {
-    concept: &'static str,
+    concept: String,
     old: u32,
     word: u32,
 }
@@ -1143,7 +1143,7 @@ pub(crate) fn annals(world: &World) -> Vec<Annal> {
                 annal.religions = vec![religion];
                 annal.variety = Some(variety);
                 annal.taboo = Some(TabooAnnal {
-                    concept: umran_sim::CONCEPTS[concept.0 as usize].id.as_ref(),
+                    concept: world.concepts[concept].id.to_string(),
                     old: old.0,
                     word: word.0,
                 });

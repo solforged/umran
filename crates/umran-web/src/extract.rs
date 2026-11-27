@@ -8,7 +8,6 @@ use crate::{
 };
 use serde::Serialize;
 use umran_sim::adapt::Adapter;
-use umran_sim::rng::{key, stream};
 use umran_sim::{LexemeId, Name, PlaceName, PlaceOrigin, Variety, World};
 use wasm_bindgen::prelude::*;
 
@@ -220,8 +219,8 @@ pub(crate) fn name_quarry(world: &World, variety: usize) -> Result<NameQuarry, S
             }
         })
         .collect();
-    // Exonyms as `World::exonym_heard` draws them, with the form kept for
-    // its IPA; the ear is built once since it reads the whole lexicon.
+    // Exonyms as `World::exonym_form` draws them, deduplicated when several
+    // communities of this language know the same neighbour by the same name.
     let mut ear: Option<Adapter> = None;
     for k in &world.contacts {
         for (by, other) in [(k.a, k.b), (k.b, k.a)] {
@@ -229,11 +228,18 @@ pub(crate) fn name_quarry(world: &World, variety: usize) -> Result<NameQuarry, S
                 continue;
             }
             let ear = ear.get_or_insert_with(|| world.ear(variety));
-            let mut rng = stream(world.seed, &[key("exonym"), other as u64, by as u64]);
-            let heard = ear.adapt(&world.communities[other].name.form, 0.0, &mut rng);
+            let heard = world.exonym_form(ear, other, by);
+            let name = v.title(&heard);
+            if let Some(existing) = peoples
+                .iter_mut()
+                .find(|row| row.community == other && row.name == name)
+            {
+                existing.since = existing.since.min(k.since);
+                continue;
+            }
             peoples.push(PeopleName {
                 community: other,
-                name: v.title(&heard),
+                name,
                 ipa: heard.ipa_stressed(v.stress()),
                 meaning: String::new(),
                 since: k.since,

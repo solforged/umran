@@ -484,6 +484,7 @@ export function Founding({ catalog, draft, onBegin, onChartRoom, onDraft }: {
     setWorldSeed(design.seed);
     setSize(design.size);
     setFounders(design.founders);
+    setMeanings(design.meanings);
     setSelected(design.selected);
     setInspected(design.land);
     setFocus(design.land);
