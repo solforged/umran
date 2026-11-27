@@ -1,7 +1,7 @@
 import { use, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { ChevronDown, Feather, Layers, Pause, Play, ScrollText, Search, SkipForward, Square, StepForward, Undo2, X } from "lucide-react";
-import type { Annal, Catalog, Craft, Destination, HistoryPoint, NotebookNote, ReadEngine, ReadingRef, EthosAxis, Overview, SettlementChoice, SettlementPreview, WorldMap } from "../model";
+import type { Action, Annal, Catalog, Craft, Destination, HistoryPoint, NotebookNote, ReadEngine, ReadingRef, EthosAxis, Overview, SettlementChoice, SettlementPreview, WorldMap } from "../model";
 import { YEARS } from "../model";
 import { ETHOS_AXES, ETHOS_POLES, EVENT_KIND, hue } from "../lore";
 import { PACES } from "../words";
@@ -138,6 +138,7 @@ export function Stage({
   onNextEvent,
   onUndo,
   onDialog,
+  onAct,
   runOnOpen,
   onRunOpened,
   initialFocus,
@@ -195,6 +196,7 @@ export function Stage({
   onNextEvent: () => Promise<boolean>;
   onUndo: () => void;
   onDialog: (kind: DialogKind, draft?: LawDraft) => void;
+  onAct?: (action: Action) => void;
   initialFocus: Focus | null;
   /// The open card changed; the app keeps it as the reader's place.
   onFocus: (focus: Focus) => void;
@@ -1109,6 +1111,7 @@ export function Stage({
           onSelect(community);
           openDialog(kind, community, draft);
         }}
+        onAct={onAct}
         onReconsider={reconsider}
         onReturnBefore={(point) => { halt(); onReadPoint(point); }}
         onRetell={(annal, change) => { halt(); onRetell(annal, change); }}

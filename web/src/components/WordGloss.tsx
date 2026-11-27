@@ -81,6 +81,35 @@ function Gloss({
           {extensions.map((point, j) => <p className="word-extension" key={j}>
             Stretched to “{detail.gloss}” in year {point.generation * YEARS}. <ChangeCauseText cause={point.cause} ctx={{ overview, link: renderLink }} />.
           </p>)}
+          {v.paradigmTable ? (
+            <section className="word-paradigm paradigm-table-section" aria-label={v.paradigmTable.kind === "nominal" ? "Declension table" : "Conjugation table"}>
+              <h4>{v.paradigmTable.kind === "nominal" ? "Declension" : "Conjugation"}</h4>
+              <div className="table-wrap">
+                <table className="paradigm-grid">
+                  <thead>
+                    <tr>
+                      <th scope="col" />
+                      {v.paradigmTable.columns.map((col) => <th key={col} scope="col">{col}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {v.paradigmTable.rows.map((row) => (
+                      <tr key={row.label}>
+                        <th scope="row">{row.label}</th>
+                        {row.cells.map((cell, ci) => (
+                          <td key={ci}>
+                            <span className="word">{cell.spelled}</span>
+                            {cell.said ? <small className="muted"> · said <span className="word">{cell.said}</span></small> : null}
+                            <span className="ipa">/{cell.ipa}/</span>
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
           {(v as Variant & { paradigms?: ParadigmView[] }).paradigms?.map((p) => (
             <section className="word-paradigm" key={p.category}>
               <h4>{p.label}</h4>

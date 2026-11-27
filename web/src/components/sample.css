@@ -7,3 +7,13 @@
 .sample-column .ipa { font-size: .8rem; color: var(--ink-soft); }
 .sample-gloss { font-size: .75rem; color: var(--ink-soft); }
 .sample-category { font-variant: small-caps; letter-spacing: .035em; }
+.script-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .2rem 0 .35rem; color: var(--ink); }
+.script-line[dir="rtl"] { justify-content: flex-start; }
+.script-line.large { gap: .45rem; margin: .45rem 0; }
+.script-token { display: inline-flex; align-items: center; gap: .3rem; }
+.script-sep { color: var(--ink-soft); opacity: .65; font-size: .9rem; user-select: none; }
+.script-word { display: inline-flex; align-items: center; gap: .06rem; }
+.script-glyph { width: .88rem; height: 1.18rem; overflow: visible; flex: 0 0 auto; }
+.script-line.large .script-glyph { width: 1.25rem; height: 1.66rem; }
+.script-glyph path { fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.script-glyph path.script-mark, .script-glyph path.script-coda, .script-glyph path.script-length { stroke-width: 1.15; color: var(--accent); }

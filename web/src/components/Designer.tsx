@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { frequencyDesign, presetDesign, preview } from "../engine";
-import type { Catalog, LanguageDesign, LongVowelStyle, Naming, SoundInfo, StressRule } from "../model";
+import type { Alignment, Catalog, LanguageDesign, LongVowelStyle, Naming, SoundInfo, StressRule } from "../model";
 import { NamingSelect } from "./NamingSelect";
 import { Select } from "./Phrase";
-import { PEOPLE_NAME, STRESS_RULE } from "../lore";
+import { ALIGNMENT_PHRASE, PEOPLE_NAME, STRESS_RULE } from "../lore";
 import { Explained } from "./Explained";
 
 export interface Founding {
@@ -279,6 +279,28 @@ export function Designer({
             ? knob("Affix position", design.suffixing, (v) => set({ suffixing: v }), "prefixes", "suffixes")
             : null}
           {knob("Word families", design.derivation, (v) => set({ derivation: v }), "few", "many")}
+          <label>
+            Grammatical <Explained term="ergative">alignment</Explained>
+            <Select<Alignment | "">
+              label="Grammatical alignment"
+              value={design.grammar?.alignment ?? ""}
+              options={[
+                { value: "", label: "as their speech falls out" },
+                { value: "accusative", label: ALIGNMENT_PHRASE.accusative.choice },
+                { value: "ergative", label: ALIGNMENT_PHRASE.ergative.choice },
+              ]}
+              onChange={(val) =>
+                set({
+                  grammar: {
+                    plural: design.grammar?.plural ?? "suffix",
+                    past: design.grammar?.past ?? "suffix",
+                    ...design.grammar,
+                    alignment: val === "" ? null : val,
+                  },
+                })
+              }
+            />
+          </label>
         </Section>
 
         <details className="section">

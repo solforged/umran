@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { initSync } from "../web/src/wasm/umran_web";
 import { ActionDialog } from "../web/src/components/ActionDialog";
 import { WordDecision } from "../web/src/components/AuthorDecisions";
-import { GrammarSketch, type ChapterContext } from "../web/src/components/LanguageChapter";
+import { GrammarSketch, ScriptSection, type ChapterContext } from "../web/src/components/LanguageChapter";
+import { Sample } from "../web/src/components/Sample";
 import { quietLine, quietRuns, quietSummary, spanSummary, speechLine, type EraYear } from "../web/src/eras";
 import type { Annal, Catalog, Overview, ReadEngine, Variety } from "../web/src/model";
 
@@ -148,5 +149,68 @@ describe("what-if decisions, simulation pace, and word builder", () => {
     expect(html).toContain("Compound");
     expect(html).toContain("Derive");
     expect(html).toContain("Borrow");
+  });
+
+  test("script decision, script section, and sample glyphs render vector strokes and ergative glosses", () => {
+    const dialogHtml = renderToStaticMarkup(
+      <ActionDialog open={false} kind="script" catalog={catalog} overview={overview} engine={engine} selected={0} onClose={() => undefined} onAction={() => undefined} />,
+    );
+    expect(dialogHtml).toContain("Alphabet");
+    expect(dialogHtml).toContain("Abjad");
+    expect(dialogHtml).toContain("Abugida");
+    expect(dialogHtml).toContain("Syllabary");
+    expect(dialogHtml).not.toContain("<select");
+
+    const scriptedVariety = {
+      id: 0,
+      name: "Talic",
+      spoken: true,
+      born: 0,
+      written: 2,
+      high: null,
+      vernacular: null,
+      specimen: [{ concept: "stone", gloss: "stone", spelled: "tala", ipa: "tala", was: null, stress: 0, wasIpa: null }],
+      script: {
+        id: 0,
+        family: 0,
+        daughters: [1],
+        inventor: 0,
+        born: 2,
+        kind: "abjad",
+        direction: "rtl",
+        ductus: "reed",
+        specimen: [[{ base: "M3 3 V13", mark: "M4.5 1.8 L7.5 0.6" }]],
+        graphemes: [
+          { ipa: "t", spelled: "t", vowel: false, glyphs: [{ base: "M3 3 V13" }] },
+          { ipa: "a", spelled: "a", vowel: true, glyphs: [{ base: "M6 3 V13", mark: "M4.5 1.8 L7.5 0.6" }] },
+        ],
+      },
+    } as unknown as Variety;
+    const ctx = {
+      overview,
+      link: (_s: unknown, label: unknown) => <span>{label as string}</span>,
+    } as unknown as ChapterContext;
+    const scriptHtml = renderToStaticMarkup(<ScriptSection variety={scriptedVariety} ctx={ctx} />);
+    expect(scriptHtml).toContain("right to left");
+    expect(scriptHtml).toContain("slanted reed-pen strokes");
+    expect(scriptHtml).toContain("dir=\"rtl\"");
+    expect(scriptHtml).toContain("<svg");
+
+    const sampleHtml = renderToStaticMarkup(
+      <Sample
+        label="Ergative clause"
+        rendering={{
+          text: "Talar kala.",
+          ipa: "talar kala",
+          gloss: ["person-PL-ERG", "dog"],
+          translation: "The people saw the dog.",
+          scriptWords: [[{ base: "M3 3 V13" }], [{ base: "M6 3 V13" }]],
+          scriptDirection: "rtl",
+        }}
+      />,
+    );
+    expect(sampleHtml).toContain("erg");
+    expect(sampleHtml).toContain("pl");
+    expect(sampleHtml).toContain("script-glyph");
   });
 });

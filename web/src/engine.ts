@@ -51,6 +51,7 @@ import type {
   NameQuarry,
   RootsReport,
   ConceptView,
+  CorpusView,
   LawPreview,
   LawRequest,
   LawReport,
@@ -176,6 +177,7 @@ class Reading implements ReadEngine {
   checkWord(point: HistoryPoint, variety: number, concept: string, ipa: string) { return this.ask<WordCheck>("checkWord", JSON.stringify(point), variety, concept, ipa); }
   meanings(generation: number) { return this.year<ConceptView[]>("meanings", generation); }
   phrasebook(generation: number, variety: number) { return this.ask<Phrase[]>("phrasebook", generation, variety); }
+  corpus(generation: number, variety: number, draft: string) { return this.ask<CorpusView>("corpus", generation, variety, draft); }
   latest() { return this.answers.get("latest", () => this.world.call("latest", [], this.scope) as Promise<number>); }
   overview(generation: number) { return this.year<Overview>("overview", generation); }
   lexicon(generation: number, variety: number) { return this.ask<LexiconRow[]>("lexicon", generation, variety); }

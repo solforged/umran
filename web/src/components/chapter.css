@@ -112,3 +112,27 @@
   .law-evidence { margin-left: 0; }
   .chapter-facts > div { grid-template-columns: 6rem minmax(0, 1fr); }
 }
+.paradigm-grid { width: 100%; border-collapse: collapse; font-size: var(--dense-size); margin: .35rem 0 .6rem; }
+.paradigm-grid th, .paradigm-grid td { padding: .28rem .5rem; border-bottom: 1px solid var(--line); text-align: start; vertical-align: baseline; }
+.paradigm-grid thead th { font-family: var(--display); font-weight: 500; color: var(--ink-soft); }
+.paradigm-grid tbody th { font-family: var(--display); font-weight: 500; color: var(--ink-soft); white-space: nowrap; width: 6.5rem; }
+.paradigm-grid td .ipa { display: block; font-size: .76rem; color: var(--ink-soft); }
+.script-specimen { margin: .75rem 0 1rem; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: 4px; background: color-mix(in srgb, var(--paper-deep, var(--paper)) 45%, transparent); }
+.script-specimen figcaption { margin-top: .3rem; }
+.grapheme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr)); gap: .35rem; margin: .4rem 0 .9rem; }
+.grapheme-cell { display: flex; flex-direction: column; align-items: center; gap: .12rem; padding: .35rem .25rem; border: 1px solid var(--line); border-radius: 4px; font-size: var(--dense-size); }
+.grapheme-cell .script-glyph { width: 1.1rem; height: 1.46rem; }
+.grapheme-cell .ipa { font-size: .74rem; color: var(--ink-soft); }
+.corpus-texts { display: flex; flex-direction: column; gap: .75rem; margin-bottom: 1.1rem; }
+.corpus-card { padding: .65rem .85rem; border: 1px solid var(--line); border-inline-start: 3px solid var(--accent); border-radius: 4px; background: color-mix(in srgb, var(--accent-mute) 22%, transparent); }
+.corpus-card.corpus-authored { border-inline-start-color: var(--gold); }
+.corpus-head h5 { margin: 0; font-size: 1rem; color: var(--ink); }
+.corpus-head p { margin: .12rem 0 .35rem; }
+.clause-composer { margin: 1.1rem 0; padding: .75rem .85rem; border: 1px solid var(--line); border-radius: 4px; }
+.clause-composer > h4 { margin-top: 0; }
+.composer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .5rem .65rem; margin: .55rem 0; }
+.composer-grid label { display: flex; flex-direction: column; gap: .2rem; font-size: var(--dense-size); color: var(--ink-soft); }
+.composer-checks { flex-wrap: wrap; gap: .6rem 1rem; margin: .4rem 0 .6rem; font-size: var(--dense-size); }
+.composer-inscribe { margin-top: .65rem; padding-top: .55rem; border-top: 1px dotted var(--line); display: flex; flex-direction: column; gap: .45rem; }
+.composer-save-row { gap: .5rem; align-items: center; }
+.composer-save-row input { flex: 1 1 12rem; }

@@ -54,9 +54,15 @@ change together.
 - **Words compete.** Every meaning has one or more words competing for
   use. New words arise, old ones are renewed when they wear too short or
   sound like another word, and losers fall out of use.
-- **Grammar.** Founding sets word order, object marking, and possessor
-  placement. Daughters inherit the sketch, and sound change can wear the
-  object's mark away, leaving word order to say who did what.
+- **Grammar.** Founding sets word order, case alignment (accusative or
+  ergative), adposition and modifier placement, and possessor order.
+  Daughters inherit the sketch, and sound change can wear case marks away,
+  leaving word order to say who did what.
+- **Writing systems.** When a people learns writing, adopts a scriptural
+  faith, or begins writing its own vernacular, its language devises or
+  adapts an alphabet, abjad, abugida, or syllabary, running left to right
+  or right to left. Daughter scripts inherit signs and may adapt vowel
+  letters when a non-templatic tongue borrows an abjad.
 - **Borrowing.** Peoples in contact trade words, mostly from the more
   prestigious side. How readily a meaning is borrowed comes from that
   meaning alone, so patterns by field have to emerge on their own.
@@ -235,6 +241,9 @@ speech directly:
   catalog's sounds, builds a compound or derived word through its own
   morphology, or borrows a word from any living or classical language
   through its ear. Sound change wears the new word like any other.
+- **Found or reform a script** gives a living language an alphabet, abjad,
+  abugida, or syllabary running left to right or right to left, or reforms
+  its current script while keeping its lineage.
 - **Reform spelling** resets a written language's orthography to match how
   its words are spoken now.
 - **A meaning of your own** adds a concept the catalog lacks, with its
@@ -277,8 +286,13 @@ to decide again. The telling you were reading stays as it is.
 
 ## Study languages
 
-Each language has sections for sounds, grammar, word building, names,
-and a phrasebook of fixed phrases rendered by its current grammar.
+Each language has sections for sounds, writing and script, grammar, word
+building, names, and a phrasebook of everyday utterances and grounded
+cultural texts (royal stelae, hymns, migration memories, and proverbs). An
+interactive sentence composer tests any combination of words, tense,
+negation, modifiers, and locative phrases in the language's own grammar and
+script, and can inscribe composed texts into its corpus. Each lexicon entry
+also opens crossed nominal declension and verbal conjugation tables.
 Family trees include living, ended, and classical languages. Each branch
 carries its sound laws as ticks, with a ring where a change came in a wave
 from another language. Ticks before a parting are shared by every

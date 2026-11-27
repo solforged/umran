@@ -64,7 +64,7 @@ const DECISION_DIALOG: Partial<Record<DecisionView["kind"], DialogKind>> = {
   state: "state", standard: "standard", collapse: "collapse",
   religion: "religion", convert: "convert", schism: "schism",
   craft: "craft", shock: "shock", temper: "temper", pace: "pace",
-  law: "law", authored: "law", respell: "respell",
+  law: "law", authored: "law", respell: "respell", script: "script",
   meaning: "meaning", word: "word", "build-word": "word",
 };
 /// A chronicle sentence without its emphasis marks.
@@ -76,8 +76,8 @@ const DECISION_NAME: Record<DecisionView["kind"], string> = {
   shift: "the language shift", state: "the state decision", standard: "the court standard", collapse: "the collapse",
   religion: "the faith decision", convert: "the conversion", schism: "the schism",
   craft: "the craft decision", shock: "the hard times", temper: "the change of temper", pace: "the simulation pace",
-  law: "the sound law", authored: "the sound law", respell: "the spelling reform",
-  meaning: "the meaning", word: "the word", "build-word": "the built word",
+  law: "the sound law", authored: "the sound law", respell: "the spelling reform", script: "the script",
+  meaning: "the meaning", word: "the word", "build-word": "the built word", inscribe: "the inscription",
 };
 
 type View =
@@ -1185,6 +1185,7 @@ export default function App() {
         onNextEvent={() => nextEvent(EVENT_LIMIT)}
         onUndo={strike}
         onDialog={(kind, draft) => { setRevising(null); setLawDraft(draft ?? null); setDialog(kind); }}
+        onAct={(action) => void perform(action)}
         runOnOpen={firstRun}
         onRunOpened={() => setFirstRun(null)}
       />

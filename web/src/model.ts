@@ -10,6 +10,98 @@ export type WordBuild =
   | { kind: "derived"; base: string; relation: MeaningRelation }
   | { kind: "loan"; from: number; sourceConcept: string };
 
+export type ScriptKind = "alphabet" | "abjad" | "abugida" | "syllabary";
+export type ScriptDirection = "ltr" | "rtl";
+export type Ductus = "chiselled" | "reed" | "barred" | "rounded";
+export type Alignment = "accusative" | "ergative";
+export type AdpositionOrder = "postposition" | "preposition";
+export type ModifierOrder = "before" | "after";
+
+export interface GlyphView {
+  base: string;
+  mark?: string;
+  coda?: string;
+  length?: string;
+}
+
+export interface VarietyScript {
+  id: number;
+  family: number;
+  parentVariety?: number;
+  daughters: number[];
+  inventor?: number;
+  born: number;
+  kind: ScriptKind;
+  direction: ScriptDirection;
+  ductus: Ductus;
+  inherentVowel?: string;
+  specimen: GlyphView[][];
+  graphemes: { ipa: string; spelled: string; vowel: boolean; glyphs: GlyphView[] }[];
+}
+
+export type ClauseKind = "transitive" | "intransitive" | "copular" | "possessive";
+export type ClauseTense = "present" | "past" | "future" | "progressive";
+
+export interface NounPhraseSpec {
+  concept: string;
+  modifier?: string;
+  plural?: boolean;
+  possessor?: string;
+  possessorPlural?: boolean;
+}
+
+export interface ClauseSpec {
+  kind: ClauseKind;
+  subject: NounPhraseSpec;
+  verb?: string;
+  object?: NounPhraseSpec;
+  predicate?: string;
+  locative?: NounPhraseSpec;
+  tense: ClauseTense;
+  negated?: boolean;
+}
+
+export interface ClauseView extends GrammarRendering {
+  notes: PhraseNote[];
+}
+
+export interface CorpusText {
+  id: string;
+  kind: "stela" | "sacred" | "memory" | "proverb" | "authored";
+  title: string;
+  context: string;
+  generation?: number;
+  clauses: ClauseView[];
+}
+
+export interface VocabOption {
+  concept: string;
+  gloss: string;
+  spelled: string;
+}
+
+export interface CorpusView {
+  texts: CorpusText[];
+  vocabulary: {
+    pronouns: VocabOption[];
+    nouns: VocabOption[];
+    verbs: VocabOption[];
+    modifiers: VocabOption[];
+    hasNegation: boolean;
+    hasLocative: boolean;
+  };
+  composed?: ClauseView;
+}
+
+export interface ParadigmTable {
+  kind: "nominal" | "verbal";
+  columns: string[];
+  rows: {
+    label: string;
+    cells: { spelled: string; said?: string; ipa: string }[];
+  }[];
+}
+
 /// How a people feeds itself, which shapes how many its lands support.
 export type Livelihood = "foraging" | "herding" | "farming";
 
@@ -195,6 +287,8 @@ export type Action =
   /// The author's own word for a meaning in one language, at this year.
   | { kind: "word"; variety: number; concept: string; ipa: string }
   | { kind: "build-word"; variety: number; concept: string; build: WordBuild }
+  | { kind: "script"; variety: number; script: ScriptKind; direction: ScriptDirection }
+  | { kind: "inscribe"; variety: number; title: string; clauses: ClauseSpec[] }
   | { kind: "pace"; mode: SimMode }
   | { kind: "run"; generations: number }
   /// Fate's hand on a people's temper: nudges one axis, by -1 to 1.
@@ -293,7 +387,7 @@ export interface WordCheck {
   current: { form: string; spelled: string } | null;
 }
 
-export type PhraseNote = "possessive-clitic" | "possessive-affix" | "pronoun-dropped" | "noun-genitive" | "object-marked" | "agreement";
+export type PhraseNote = "possessive-clitic" | "possessive-affix" | "pronoun-dropped" | "noun-genitive" | "object-marked" | "ergative-marked" | "agreement";
 
 /// One fixed utterance frame rendered by the language's grammar.
 export interface Phrase extends GrammarRendering {
@@ -598,6 +692,9 @@ export interface Variety {
   grammar: {
     order: WordOrder;
     possessor: PossessorOrder;
+    alignment?: Alignment;
+    adposition?: AdpositionOrder;
+    modifier?: ModifierOrder;
     marking: "case" | "order";
     sample?: { sentence: GrammarRendering; possession: GrammarRendering; future: GrammarRendering; pronoun: { first: GrammarRendering; second: GrammarRendering } | null; possessive: GrammarRendering | null };
     /// Where the pronouns stand against the nouns on object marking.
@@ -625,6 +722,7 @@ export interface Variety {
   names: GivenView[];
   nameStyle: "single" | "double";
   written: number | null;
+  script?: VarietyScript;
   purism: { since: number; cause: Cause | null; replaced: { concept: string; loan: string; native: string }[] }[];
   sacredOf: number | null;
   /// The state whose classical form it is, if it is one.
@@ -1146,6 +1244,7 @@ export interface Variant {
   coined?: Coined;
   senses: string[];
   history: HistoryLine[];
+  paradigmTable?: ParadigmTable;
 }
 
 export interface WordDetail {
@@ -1383,6 +1482,8 @@ export interface ReadEngine {
   meanings(generation: number): Read<ConceptView[]>;
   /// Fixed utterances rendered by the language's grammar.
   phrasebook(generation: number, variety: number): Read<Phrase[]>;
+  /// Grounded cultural texts, composer vocabulary, and optional live composed clause.
+  corpus(generation: number, variety: number, draft: string): Read<CorpusView>;
   contactReach(point: HistoryPoint, a: number, b: number, contact: ContactReachKind): Read<ContactReach>;
   latest(): Read<number>;
   overview(generation: number): Read<Overview>;
@@ -1597,7 +1698,7 @@ export interface DecisionView {
   /// The action's index in its telling.
   index: number;
   generation: number;
-  kind: "settle" | "found" | "found-related" | "connect" | "conquer" | "part" | "shift" | "state" | "standard" | "collapse" | "religion" | "convert" | "schism" | "craft" | "shock" | "temper" | "pace" | "law" | "authored" | "respell" | "meaning" | "word" | "build-word";
+  kind: "settle" | "found" | "found-related" | "connect" | "conquer" | "part" | "shift" | "state" | "standard" | "collapse" | "religion" | "convert" | "schism" | "craft" | "shock" | "temper" | "pace" | "law" | "authored" | "respell" | "meaning" | "word" | "build-word" | "script" | "inscribe";
   /// One sentence in the chronicle's voice.
   text: string;
   people: number[];
@@ -1651,6 +1752,9 @@ export interface GrammarDesign {
   future?: GrammarChoice | null;
   progressive?: GrammarChoice | null;
   classes?: "none" | "sex" | "animacy" | "many" | null;
+  alignment?: Alignment | null;
+  adposition?: AdpositionOrder | null;
+  modifier?: ModifierOrder | null;
 }
 
 export interface NounClass {
@@ -1667,6 +1771,8 @@ export interface GrammarRendering {
   ipa: string;
   gloss: string[];
   translation: string;
+  scriptWords?: GlyphView[][];
+  scriptDirection?: ScriptDirection;
 }
 
 export type GrammarOrigin =

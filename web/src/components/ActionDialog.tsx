@@ -11,6 +11,8 @@ import type {
   Read,
   ReadEngine,
   SchismCause,
+  ScriptDirection,
+  ScriptKind,
   ShockKind,
   SimMode,
   WorldMap,
@@ -25,6 +27,7 @@ import {
   landCardLabel,
   PEOPLE_NAME,
   SCHISM_CAUSE,
+  SCRIPT_KIND_INFO,
   SHOCK_KIND,
   SIM_MODE,
   stateLabel,
@@ -53,6 +56,7 @@ export type DialogKind =
   | "pace"
   | "law"
   | "respell"
+  | "script"
   | "meaning"
   | "word";
 export type InterventionKind = DialogKind | "settlement";
@@ -76,6 +80,7 @@ const TITLES: Record<Exclude<DialogKind, "found">, string> = {
   pace: "Simulation pace",
   law: "A sound change",
   respell: "Reform spelling",
+  script: "Found or reform a script",
   meaning: "A meaning of your own",
   word: "Coin, build, or borrow a word",
 };
@@ -247,6 +252,11 @@ export function ActionDialog({
   const writtenLanguages = spoken.filter((v) => v.written !== null);
   const [respellVariety, setRespellVariety] = useState(writtenLanguages[0]?.id ?? -1);
   const activeRespell = writtenLanguages.some((v) => v.id === respellVariety) ? respellVariety : (writtenLanguages[0]?.id ?? -1);
+  const [scriptVariety, setScriptVariety] = useState(spoken[0]?.id ?? -1);
+  const activeScriptVariety = spoken.some((v) => v.id === scriptVariety) ? scriptVariety : (spoken[0]?.id ?? -1);
+  const currentScript = overview.varieties[activeScriptVariety]?.script;
+  const [scriptKind, setScriptKind] = useState<ScriptKind>(currentScript?.kind ?? "alphabet");
+  const [scriptDirection, setScriptDirection] = useState<ScriptDirection>(currentScript?.direction ?? "ltr");
 
   // Simulation pace
   const currentMode: SimMode = overview.simMode ?? (overview.ownLaws ? "own-laws" : "full");
@@ -267,6 +277,7 @@ export function ActionDialog({
     kind === "schism" ? activeFaithful !== null :
     kind === "shock" ? activeRegion >= 0 :
     kind === "respell" ? activeRespell >= 0 :
+    kind === "script" ? activeScriptVariety >= 0 :
     kind === "part" ? !!people && activePartner >= 0 :
     kind === "conquer" ? !!people && other >= 0 && other !== community && conquestReach?.ok === true :
     !!people && (kind === "state" ? people.lands.includes(capital) :
@@ -308,6 +319,8 @@ export function ActionDialog({
         return { kind: "temper", community, axis, amount: toward * amount };
       case "respell":
         return { kind: "respell", variety: activeRespell };
+      case "script":
+        return { kind: "script", variety: activeScriptVariety, script: scriptKind, direction: scriptDirection };
       case "pace":
         return { kind: "pace", mode: paceMode };
     }
@@ -369,9 +382,56 @@ export function ActionDialog({
                 onChange={setRespellVariety}
               />
             </label>
-            <p className="muted">
+             <p className="muted">
               Scribes reform the orthography so every word and name is spelled again as it is spoken now.
             </p>
+          </>
+        );
+      case "script":
+        return spoken.length === 0 ? (
+          <p className="muted">No living language can adopt a script.</p>
+        ) : (
+          <>
+            <label>
+              Language
+              <Select
+                label="Language"
+                value={activeScriptVariety}
+                options={spoken.map((v) => ({ value: v.id, label: v.name }))}
+                onChange={(id) => {
+                  setScriptVariety(id);
+                  const existing = overview.varieties[id]?.script;
+                  if (existing) {
+                    setScriptKind(existing.kind);
+                    setScriptDirection(existing.direction);
+                  }
+                }}
+              />
+            </label>
+            <fieldset>
+              <legend>Writing system</legend>
+              {(["alphabet", "abjad", "abugida", "syllabary"] as const).map((k) => (
+                <label key={k} className="choice contact-choice">
+                  <input type="radio" name="script-kind" checked={scriptKind === k} onChange={() => setScriptKind(k)} />
+                  <span>
+                    <strong>{SCRIPT_KIND_INFO[k].name}</strong>
+                    <small>{SCRIPT_KIND_INFO[k].summary}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <label>
+              Direction of lines
+              <Select<ScriptDirection>
+                label="Direction of lines"
+                value={scriptDirection}
+                options={[
+                  { value: "ltr", label: "Left to right" },
+                  { value: "rtl", label: "Right to left" },
+                ]}
+                onChange={setScriptDirection}
+              />
+            </label>
           </>
         );
       case "pace":

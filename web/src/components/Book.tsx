@@ -38,7 +38,7 @@ const CONTENTS = [
 /// Sections whose full form runs to hundreds of rows per language. In the
 /// book they open on request beneath a one-line summary, so thirty
 /// languages do not render thirty lexicons and paradigm sets at once.
-const FOLDED: Record<string, true> = { laws: true, grammar: true, lexicon: true, names: true };
+const FOLDED: Record<string, true> = { laws: true, script: true, grammar: true, lexicon: true, names: true };
 
 function Folded({ summary, children }: { summary: ReactNode; children: () => ReactNode }) {
   const [open, setOpen] = useState(false);

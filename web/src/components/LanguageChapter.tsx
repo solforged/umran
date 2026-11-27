@@ -1,18 +1,20 @@
 import { use, useState, type ReactNode } from "react";
 import { Feather } from "lucide-react";
-import type { Catalog, GrammarMarker, HistoryLine, LawOccurrence, LawOccurrenceRef, LexiconRow, LoanCause, Overview, PhraseNote, ReadEngine, Subject, Variant, Variety, WorldMap } from "../model";
+import type { Catalog, ClauseKind, ClauseSpec, ClauseTense, GrammarMarker, HistoryLine, LawOccurrence, LawOccurrenceRef, LexiconRow, LoanCause, Overview, PhraseNote, ReadEngine, Subject, Variant, Variety, VocabOption, WorldMap } from "../model";
 import { YEARS } from "../model";
 import type { LawDraft } from "./ActionDialog";
-import { agreementPhrase, agreementStep, CONTACT_NAME, landCardLabel, MARKING_PHRASE, peopleLabel, POSSESSIVE_PHRASE, POSSESSOR_PHRASE, PRONOUN_CASE_PHRASE, stateLabel, STRESS_RULE, WORD_ORDER_PHRASE } from "../lore";
+import { agreementPhrase, agreementStep, ALIGNMENT_PHRASE, CONTACT_NAME, DUCTUS_NAME, landCardLabel, MARKING_PHRASE, peopleLabel, POSSESSIVE_PHRASE, POSSESSOR_PHRASE, PRONOUN_CASE_PHRASE, SCRIPT_KIND_INFO, stateLabel, STRESS_RULE, WORD_ORDER_PHRASE } from "../lore";
 import { individualAnnals, findAnnal } from "../history";
 import { Dictionary, INITIAL_DICTIONARY, type DictionaryView } from "./Dictionary";
 import { FamilyTree } from "./FamilyTree";
 import { SoundChart } from "./SoundChart";
 import { Sample } from "./Sample";
+import { ScriptGlyphs, ScriptText } from "./ScriptText";
+import { Select } from "./Phrase";
 import { WordGloss } from "./WordGloss";
 import { Explained } from "./Explained";
 import { ChangeCauseText, EvidenceForm, LifeRibbon, lawSubject, occurrenceAnchor, occurrenceKey, sameOccurrence } from "./LifeRibbon";
-import { Pending } from "./Pending";
+import { Pending, useAnswer } from "./Pending";
 import { TakeOut } from "./TakeOut";
 import { EditionContext } from "../edition";
 import { eras, languageEraChange } from "../eras";
@@ -33,6 +35,7 @@ export interface ChapterContext {
   onYear?: (generation: number) => void;
   /// Opens the law form with a law written out, to change or apply anew.
   onWriteLaw?: (draft: LawDraft) => void;
+  onInscribe?: (title: string, clauses: ClauseSpec[]) => void;
   onMapPreview?: (preview: { law?: string | null; concept?: string | null; peoples?: number[]; lands?: number[] } | null) => void;
   wordAnchor?: (variety: number, concept: string) => string;
 }
@@ -195,8 +198,9 @@ export function GrammarSketch({ variety: v, ctx }: SectionProps) {
       ? <>{object.side === "prefix" ? "the prefix" : "the suffix"} <span className="word">{object.side === "prefix" ? `${object.spelled}-` : `-${object.spelled}`}</span></>
       : <>the vowel pattern <span className="word">{object.spelled}</span></> : null;
   return <div className="language-section grammar-sketch">
-    <p>{WORD_ORDER_PHRASE[grammar.order].prose}; {MARKING_PHRASE[grammar.marking].prose}
-      {objectMarker ? grammar.marking === "case" ? <> with {objectMarker}</> : <>, though {objectMarker} still marks the object in some uses</> : null}; {POSSESSOR_PHRASE[grammar.possessor].prose}.</p>
+    <p>{WORD_ORDER_PHRASE[grammar.order].prose}; {grammar.alignment === "ergative"
+      ? <><Explained term="ergative">ergative alignment</Explained> marks the transitive agent{objectMarker ? <> with {objectMarker}</> : ""}</>
+      : <>{MARKING_PHRASE[grammar.marking].prose}{objectMarker ? grammar.marking === "case" ? <> with {objectMarker}</> : <>, though {objectMarker} still marks the object in some uses</> : null}</>}; {POSSESSOR_PHRASE[grammar.possessor].prose}{grammar.adposition ? `; ${grammar.adposition === "postposition" ? "postpositions follow" : "prepositions precede"} the noun` : ""}{grammar.modifier ? `, and modifiers stand ${grammar.modifier} it` : ""}.</p>
     {grammar.sample ? <>
       <Sample rendering={grammar.sample.sentence} label="Sample sentence" />
       <Sample rendering={grammar.sample.possession} label="Sample possession" />
@@ -235,20 +239,411 @@ const PHRASE_NOTE: Record<PhraseNote, string> = {
   "pronoun-dropped": "the pronoun is left unsaid",
   "noun-genitive": "the noun takes the genitive",
   "object-marked": "the object is marked",
+  "ergative-marked": "the transitive agent takes the ergative",
   agreement: "the verb agrees",
 };
 
-/// Fixed utterances as this language says them now; a frame the language
-/// has no words for is left out by the engine.
+export function ScriptSection({ variety: v, ctx }: SectionProps) {
+  const s = v.script;
+  if (!s) {
+    if (v.high !== null && v.vernacular === null && ctx.overview.varieties[v.high]?.script) {
+      return (
+        <div className="language-section">
+          <p>
+            This speech has no separate script of its own. Its speakers {v.spoken ? "write" : "wrote"}{" "}
+            {highRegister(v.high, ctx)} in that tongue’s {SCRIPT_KIND_INFO[ctx.overview.varieties[v.high].script!.kind].name.toLowerCase()}.
+          </p>
+        </div>
+      );
+    }
+    return (
+      <div className="language-section">
+        <p className="muted">
+          No writing system is recorded for this language yet. Speakers adopt or invent a script when they learn Writing, take up a scriptural faith, or receive one through Decide.
+        </p>
+      </div>
+    );
+  }
+  const consonants = s.graphemes.filter((g) => !g.vowel);
+  const vowels = s.graphemes.filter((g) => g.vowel);
+  const kindLabel = s.kind === "alphabet" ? "alphabet" : <Explained term={s.kind}>{s.kind}</Explained>;
+  return (
+    <div className="language-section script-section">
+      <p>
+        Written in {s.kind === "syllabary" ? "a " : "an "}{kindLabel}, running{" "}
+        {s.direction === "rtl" ? "right to left" : "left to right"} in {DUCTUS_NAME[s.ductus]}, since {year(s.born)}
+        {s.inventor !== undefined ? <> among {people(s.inventor, ctx)}</> : null}.
+      </p>
+      {s.parentVariety !== undefined || s.daughters.length > 0 ? (
+        <p className="muted small">
+          {s.parentVariety !== undefined ? <>Adapted from the script of {language(s.parentVariety, ctx)}. </> : "Independently devised. "}
+          {s.daughters.length > 0 ? (
+            <>Daughter scripts: {s.daughters.map((d, i) => <span key={d}>{i ? ", " : ""}{language(d, ctx)}</span>)}.</>
+          ) : null}
+        </p>
+      ) : null}
+      {s.inherentVowel ? (
+        <p className="muted small">
+          Each consonant sign carries inherent /{s.inherentVowel}/ unless marked with another vowel sign or a coda stroke.
+        </p>
+      ) : null}
+      {s.specimen.length > 0 ? (
+        <figure className="script-specimen">
+          <ScriptText words={s.specimen} direction={s.direction} large />
+          <figcaption className="muted small">
+            Specimen words ({v.specimen.map((w) => w.spelled).join(" · ")})
+          </figcaption>
+        </figure>
+      ) : null}
+      <h4>Consonant signs</h4>
+      <div className="grapheme-grid">
+        {consonants.map((g) => (
+          <div key={g.ipa} className="grapheme-cell">
+            <ScriptGlyphs glyphs={g.glyphs} direction={s.direction} />
+            <span className="word">{g.spelled}</span>
+            <span className="ipa">/{g.ipa}/</span>
+          </div>
+        ))}
+      </div>
+      <h4>{s.kind === "abugida" ? "Independent vowels and marks" : s.kind === "abjad" ? "Matres and vowel carriers" : "Vowel signs"}</h4>
+      <div className="grapheme-grid">
+        {vowels.map((g) => (
+          <div key={g.ipa} className="grapheme-cell">
+            <ScriptGlyphs glyphs={g.glyphs} direction={s.direction} />
+            <span className="word">{g.spelled}</span>
+            <span className="ipa">/{g.ipa}/</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ClauseComposer({
+  variety,
+  vocab,
+  ctx,
+}: {
+  variety: Variety;
+  vocab: {
+    pronouns: VocabOption[];
+    nouns: VocabOption[];
+    verbs: VocabOption[];
+    modifiers: VocabOption[];
+    hasNegation: boolean;
+    hasLocative: boolean;
+  };
+  ctx: ChapterContext;
+}) {
+  const { complete } = use(EditionContext);
+  const nominals = [...vocab.pronouns, ...vocab.nouns];
+  const defaultSubj = vocab.pronouns[0]?.concept ?? vocab.nouns[0]?.concept ?? "person";
+  const defaultObj = vocab.nouns[0]?.concept ?? vocab.pronouns[1]?.concept ?? "water";
+  const defaultVerb = vocab.verbs[0]?.concept ?? "see";
+  const defaultMod = vocab.modifiers[0]?.concept ?? "";
+
+  const [kind, setKind] = useState<ClauseKind>("transitive");
+  const [tense, setTense] = useState<ClauseTense>("past");
+  const [negated, setNegated] = useState(false);
+  const [subj, setSubj] = useState(defaultSubj);
+  const [subjPlural, setSubjPlural] = useState(false);
+  const [subjMod, setSubjMod] = useState("");
+  const [subjPoss, setSubjPoss] = useState("");
+  const [verb, setVerb] = useState(defaultVerb);
+  const [pred, setPred] = useState(defaultMod || defaultObj);
+  const [obj, setObj] = useState(defaultObj);
+  const [objPlural, setObjPlural] = useState(false);
+  const [objMod, setObjMod] = useState("");
+  const [loc, setLoc] = useState("");
+  const [stagedClauses, setStagedClauses] = useState<ClauseSpec[]>([]);
+  const [title, setTitle] = useState("");
+
+  if (complete || !nominals.length) return null;
+
+  const activeSubj = nominals.some((n) => n.concept === subj) ? subj : nominals[0].concept;
+  const activeObj = nominals.some((n) => n.concept === obj) ? obj : nominals[0].concept;
+  const activeVerb = vocab.verbs.some((v) => v.concept === verb) ? verb : (vocab.verbs[0]?.concept ?? "see");
+  const predPool = [...vocab.modifiers, ...vocab.nouns];
+  const activePred = predPool.some((p) => p.concept === pred) ? pred : (predPool[0]?.concept ?? activeObj);
+  const subjIsPronoun = vocab.pronouns.some((p) => p.concept === activeSubj);
+  const objIsPronoun = vocab.pronouns.some((p) => p.concept === activeObj);
+
+  const spec: ClauseSpec = {
+    kind,
+    subject: {
+      concept: activeSubj,
+      ...(subjMod ? { modifier: subjMod } : {}),
+      ...(subjPlural && !subjIsPronoun ? { plural: true } : {}),
+      ...(kind === "possessive" ? { possessor: subjPoss || vocab.pronouns[0]?.concept || activeObj } : subjPoss ? { possessor: subjPoss } : {}),
+    },
+    ...(kind === "transitive" || kind === "intransitive" ? { verb: activeVerb } : {}),
+    ...(kind === "transitive"
+      ? {
+          object: {
+            concept: activeObj,
+            ...(objMod ? { modifier: objMod } : {}),
+            ...(objPlural && !objIsPronoun ? { plural: true } : {}),
+          },
+        }
+      : {}),
+    ...(kind === "copular" ? { predicate: activePred } : {}),
+    ...(loc && vocab.hasLocative && kind !== "possessive" ? { locative: { concept: loc } } : {}),
+    tense,
+    ...(negated && vocab.hasNegation && kind !== "possessive" ? { negated: true } : {}),
+  };
+
+  const live = useAnswer(ctx.engine.corpus(ctx.generation, variety.id, JSON.stringify(spec)));
+  const composed = live?.composed ?? null;
+
+  const nomOptions = nominals.map((n) => ({
+    value: n.concept,
+    label: `${n.gloss} (${n.spelled})`,
+  }));
+  const modOptions = [
+    { value: "", label: "none" },
+    ...vocab.modifiers.map((m) => ({ value: m.concept, label: `${m.gloss} (${m.spelled})` })),
+  ];
+
+  return (
+    <section className="clause-composer" data-edition-omit aria-label="Sentence composer">
+      <h4>Sentence composer</h4>
+      <p className="muted small">
+        Assemble an utterance from this language’s living words to test its word order, case alignment, agreement, and script.
+      </p>
+      <div className="composer-grid">
+        <label>
+          Clause
+          <Select<ClauseKind>
+            label="Clause"
+            value={kind}
+            options={[
+              { value: "transitive", label: "Transitive (agent, verb, object)" },
+              { value: "intransitive", label: "Intransitive (subject, verb)" },
+              { value: "copular", label: "Copular (subject is quality)" },
+              { value: "possessive", label: "Possessive noun phrase" },
+            ]}
+            onChange={setKind}
+          />
+        </label>
+        {kind === "transitive" || kind === "intransitive" ? (
+          <label>
+            Time and aspect
+            <Select<ClauseTense>
+              label="Time and aspect"
+              value={tense}
+              options={[
+                { value: "present", label: "Present" },
+                { value: "past", label: "Past" },
+                { value: "future", label: "Future" },
+                { value: "progressive", label: "Progressive" },
+              ]}
+              onChange={setTense}
+            />
+          </label>
+        ) : null}
+        <label>
+          {kind === "possessive" ? "Possessed noun" : "Subject"}
+          <Select
+            label={kind === "possessive" ? "Possessed noun" : "Subject"}
+            value={activeSubj}
+            options={kind === "possessive" ? vocab.nouns.map((n) => ({ value: n.concept, label: `${n.gloss} (${n.spelled})` })) : nomOptions}
+            onChange={setSubj}
+          />
+        </label>
+        {!subjIsPronoun ? (
+          <label>
+            Subject modifier
+            <Select label="Subject modifier" value={subjMod} options={modOptions} onChange={setSubjMod} />
+          </label>
+        ) : null}
+        {!subjIsPronoun ? (
+          <label>
+            Owner
+            <Select
+              label="Owner"
+              value={kind === "possessive" ? (subjPoss || vocab.pronouns[0]?.concept || activeObj) : subjPoss}
+              options={kind === "possessive" ? nomOptions : [{ value: "", label: "none" }, ...nomOptions]}
+              onChange={setSubjPoss}
+            />
+          </label>
+        ) : null}
+        {(kind === "transitive" || kind === "intransitive") && vocab.verbs.length ? (
+          <label>
+            Verb
+            <Select
+              label="Verb"
+              value={activeVerb}
+              options={vocab.verbs.map((v) => ({ value: v.concept, label: `${v.gloss} (${v.spelled})` }))}
+              onChange={setVerb}
+            />
+          </label>
+        ) : null}
+        {kind === "copular" && predPool.length ? (
+          <label>
+            Predicate
+            <Select
+              label="Predicate"
+              value={activePred}
+              options={predPool.map((p) => ({ value: p.concept, label: `${p.gloss} (${p.spelled})` }))}
+              onChange={setPred}
+            />
+          </label>
+        ) : null}
+        {kind === "transitive" ? (
+          <>
+            <label>
+              Object
+              <Select label="Object" value={activeObj} options={nomOptions} onChange={setObj} />
+            </label>
+            {!objIsPronoun ? (
+              <label>
+                Object modifier
+                <Select label="Object modifier" value={objMod} options={modOptions} onChange={setObjMod} />
+              </label>
+            ) : null}
+          </>
+        ) : null}
+        {vocab.hasLocative && kind !== "possessive" ? (
+          <label>
+            Place (“in …”)
+            <Select
+              label="Place"
+              value={loc}
+              options={[
+                { value: "", label: "none" },
+                ...vocab.nouns.map((n) => ({ value: n.concept, label: `${n.gloss} (${n.spelled})` })),
+              ]}
+              onChange={setLoc}
+            />
+          </label>
+        ) : null}
+      </div>
+      <div className="row composer-checks">
+        {!subjIsPronoun ? (
+          <label className="check">
+            <input type="checkbox" checked={subjPlural} onChange={(e) => setSubjPlural(e.target.checked)} />
+            Plural subject
+          </label>
+        ) : null}
+        {kind === "transitive" && !objIsPronoun ? (
+          <label className="check">
+            <input type="checkbox" checked={objPlural} onChange={(e) => setObjPlural(e.target.checked)} />
+            Plural object
+          </label>
+        ) : null}
+        {vocab.hasNegation && kind !== "possessive" ? (
+          <label className="check">
+            <input type="checkbox" checked={negated} onChange={(e) => setNegated(e.target.checked)} />
+            Negated
+          </label>
+        ) : null}
+      </div>
+      {composed ? (
+        <Sample
+          rendering={composed}
+          label={
+            composed.notes.length
+              ? composed.notes.map((n) => PHRASE_NOTE[n]).join(", ").replace(/^./, (c) => c.toUpperCase())
+              : "Composed utterance"
+          }
+        />
+      ) : (
+        <p className="muted small">This combination requires a grammatical form the language does not currently mark.</p>
+      )}
+      {ctx.onInscribe ? (
+        <div className="composer-inscribe">
+          <div className="row">
+            <button
+              type="button"
+              disabled={!composed || stagedClauses.length >= 12}
+              onClick={() => setStagedClauses((prev) => [...prev, spec])}
+            >
+              Add sentence to inscription ({stagedClauses.length || 0})
+            </button>
+            {stagedClauses.length > 0 ? (
+              <button type="button" onClick={() => setStagedClauses([])}>
+                Clear draft
+              </button>
+            ) : null}
+          </div>
+          {(stagedClauses.length > 0 || composed) ? (
+            <div className="row composer-save-row">
+              <input
+                type="text"
+                aria-label="Inscription title"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Title (such as Oath of the River)"
+                maxLength={80}
+              />
+              <button
+                type="button"
+                className="primary"
+                disabled={!title.trim() || (!stagedClauses.length && !composed)}
+                onClick={() => {
+                  const clauses = stagedClauses.length ? stagedClauses : [spec];
+                  ctx.onInscribe!(title.trim(), clauses);
+                  setStagedClauses([]);
+                  setTitle("");
+                }}
+              >
+                Inscribe in corpus
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/// Fixed utterances, grounded cultural texts, and live sentence composition.
 export function Phrasebook({ variety: v, ctx }: SectionProps) {
-  const phrases = use(ctx.engine.phrasebook(ctx.generation, v.id));
-  if (!phrases.length) return <p className="muted">No phrase can be said yet: the words are missing.</p>;
+  const reads = [
+    ctx.engine.phrasebook(ctx.generation, v.id),
+    ctx.engine.corpus(ctx.generation, v.id, ""),
+  ] as const;
+  const phrases = use(reads[0]);
+  const corpus = use(reads[1]);
+  if (!phrases.length && !corpus.texts.length) {
+    return <p className="muted">No phrase can be said yet: the words are missing.</p>;
+  }
   return <div className="language-section phrasebook">
-    {phrases.map((phrase) => <div key={phrase.id} className="phrase">
-      <Sample rendering={phrase} label={phrase.notes.length ? phrase.notes.map((note) => PHRASE_NOTE[note]).join("; ").replace(/^./, (c) => c.toUpperCase()) : "Said plainly"} />
-    </div>)}
-    <TakeOut engine={ctx.engine} generation={ctx.generation} choices={[["Take the phrasebook as interlinear text", { what: "phrasebook", variety: v.id }]]}>
-      Each phrase with its sounds and a gloss set under every word.</TakeOut>
+    {corpus.texts.length > 0 ? (
+      <section className="corpus-texts" aria-label="Texts and inscriptions">
+        <h4>Texts and inscriptions</h4>
+        {corpus.texts.map((text) => (
+          <article key={text.id} className={`corpus-card corpus-${text.kind}`}>
+            <header className="corpus-head">
+              <h5>{text.title}</h5>
+              <p className="muted small">{text.context}</p>
+            </header>
+            {text.clauses.map((clause, i) => (
+              <Sample
+                key={i}
+                rendering={clause}
+                label={
+                  clause.notes.length
+                    ? clause.notes.map((n) => PHRASE_NOTE[n]).join(", ").replace(/^./, (c) => c.toUpperCase())
+                    : `Line ${i + 1}`
+                }
+              />
+            ))}
+          </article>
+        ))}
+      </section>
+    ) : null}
+    <ClauseComposer variety={v} vocab={corpus.vocabulary} ctx={ctx} />
+    {phrases.length > 0 ? (
+      <>
+        <h4>Everyday utterances</h4>
+        {phrases.map((phrase) => <div key={phrase.id} className="phrase">
+          <Sample rendering={phrase} label={phrase.notes.length ? phrase.notes.map((note) => PHRASE_NOTE[note]).join("; ").replace(/^./, (c) => c.toUpperCase()) : "Said plainly"} />
+        </div>)}
+      </>
+    ) : null}
+    <TakeOut engine={ctx.engine} generation={ctx.generation} choices={[["Take phrasebook and texts as interlinear text", { what: "phrasebook", variety: v.id }]]}>
+      Every utterance and cultural text with its sounds and a gloss set under every word.</TakeOut>
   </div>;
 }
 
@@ -449,9 +844,10 @@ export const CHAPTER = [
   { id: "position", title: "Position", tab: "Position", Section: Position },
   { id: "sounds", title: "Sounds", tab: "Sounds", Section: Sounds },
   { id: "laws", title: "Sound laws", tab: "Laws", Section: SoundLaws },
+  { id: "script", title: "Writing", tab: "Script", Section: ScriptSection },
   { id: "building", title: "Word building", tab: "Builders", Section: WordBuilding },
   { id: "grammar", title: "Grammar", tab: "Grammar", Section: GrammarSketch },
-  { id: "phrases", title: "Phrasebook", tab: "Phrases", Section: Phrasebook },
+  { id: "phrases", title: "Phrasebook and texts", tab: "Texts", Section: Phrasebook },
   { id: "lexicon", title: "Lexicon", tab: "Lexicon", Section: Lexicon },
   { id: "names", title: "Names", tab: "Names", Section: Names },
   { id: "standing", title: "Standing", tab: "Standing", Section: Standing },
@@ -467,9 +863,12 @@ export function ChapterSummary({ variety: v, section, ctx }: SectionProps & { se
     }
     case "sounds": return <p>{v.consonants.length} {v.consonants.length === 1 ? "consonant" : "consonants"}, {v.vowels.length} {v.vowels.length === 1 ? "vowel" : "vowels"}; stress {STRESS_RULE[v.stress]}.</p>;
     case "laws": return <p>{v.laws.length ? <>{v.laws.length} {v.laws.length === 1 ? "law" : "laws"}; the latest in {year(v.laws.at(-1)!.generation)}: {v.laws.at(-1)!.label}.</> : "No sound laws yet."}</p>;
+    case "script": return v.script
+      ? <p>{SCRIPT_KIND_INFO[v.script.kind].name}, {v.script.direction === "rtl" ? "right to left" : "left to right"}, {v.script.graphemes.length} signs.</p>
+      : v.high !== null && v.vernacular === null ? <p>Written in {language(v.high, ctx)}.</p> : <p>Unwritten.</p>;
     case "building": return <p>{v.wordBuilding}.</p>;
-    case "grammar": return <p>{WORD_ORDER_PHRASE[v.grammar.order].summary}; {MARKING_PHRASE[v.grammar.marking].summary}; {POSSESSOR_PHRASE[v.grammar.possessor].summary}.</p>;
-    case "phrases": return <p>A few things said as they are said now, from “I saw you” to “my house”.</p>;
+    case "grammar": return <p>{WORD_ORDER_PHRASE[v.grammar.order].summary}; {v.grammar.alignment === "ergative" ? ALIGNMENT_PHRASE.ergative.summary : MARKING_PHRASE[v.grammar.marking].summary}; {POSSESSOR_PHRASE[v.grammar.possessor].summary}.</p>;
+    case "phrases": return <p>Texts, inscriptions, sentence composer, and everyday utterances.</p>;
     case "lexicon": return <p>{v.words.toLocaleString()} {v.words === 1 ? "word" : "words"}, with origins, competitors, and cognates.</p>;
     case "names": return <p>{v.names.slice(0, 3).map((n) => n.name).join(", ") || "No given names recorded"}; {v.nameStyle === "double" ? "two-part" : "one-word"} names.</p>;
     default: return <p>{v.spoken ? "Spoken" : "Silent"}{v.standardOf !== null ? "; standard" : ""}{v.classicalOf !== null ? "; classical" : ""}{v.sacredOf !== null ? "; sacred" : ""}; {v.high !== null && v.vernacular === null ? <>its speakers {v.spoken ? "write" : "wrote"} {highRegister(v.high, ctx)}</> : v.written !== null ? "written" : "unwritten"}.</p>;

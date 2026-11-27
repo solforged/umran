@@ -26,7 +26,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import type { Annal, Catalog, CityView, Community, Craft, CraftView, DecisionView, ReadEngine, Ethos, HistoryPoint, HolyLand, LakeNamesView, LawOccurrenceRef, MeaningSet, NotebookNote, Overview, Read, ReligionView, RenderingRow, RiverNamesView, ShrineKind, StateView, Subject, Variety, WordMap, WordTable, WorldMap } from "../model";
+import type { Action, Annal, Catalog, CityView, Community, Craft, CraftView, DecisionView, ReadEngine, Ethos, HistoryPoint, HolyLand, LakeNamesView, LawOccurrenceRef, MeaningSet, NotebookNote, Overview, Read, ReligionView, RenderingRow, RiverNamesView, ShrineKind, StateView, Subject, Variety, WordMap, WordTable, WorldMap } from "../model";
 import { YEARS } from "../model";
 import { resolveMeanings } from "../quarry";
 import { causePhrase, CHRONICLE, CONTACT_NAME, countWord, ETHOS_AXES, ETHOS_POLES, EVENT_KIND, faithTeaching, FAITH_HOW, FAITH_NAME, FALL_NAME, howCame, howNamed, hue, landCardLabel, LEG_BY, LIVELIHOOD_NAME, otherNames, peopleLabel, peoplePhrases, RISE_NAME, SCHISM_CAUSE, seasonalPhrase, SIM_MODE, stateLabel, STRONG, temperament, TENET_NOUN, TERRAIN_NAME, unnamedName, weatherDeparture } from "../lore";
@@ -109,6 +109,7 @@ interface Context {
   canUndo: boolean;
   onUndo: () => void;
   onDialog: (kind: InterventionKind, community: number, draft?: LawDraft) => void;
+  onAct?: (action: Action) => void;
   onReconsider: (annal: Annal) => void;
   onReturnBefore: (point: HistoryPoint) => void;
   /// Tell this telling again as a new one, with the decision behind
@@ -473,6 +474,7 @@ function subjectDecisions(focus: Focus, context: Context): ReactNode {
       return <Decisions community={speakers[0]?.id ?? -1} context={context} choices={[
         ["law", "A sound change"],
         ["word", "Coin, build, or borrow a word"],
+        ["script", v?.script ? "Reform or replace script" : "Found a script"],
         ...(v?.written !== null ? [["respell", "Reform spelling"] as [InterventionKind, string]] : []),
       ]} disabled={!speakers.length} label="Decide for this language" />;
     }
@@ -1168,8 +1170,8 @@ const DECISION_GROUP: Record<DecisionView["kind"], HistoryView["group"]> = {
   shift: "Languages & words", state: "Rule & cities", standard: "Languages & words", collapse: "Rule & cities",
   religion: "Faith & ideas", convert: "Faith & ideas", schism: "Faith & ideas",
   craft: "Faith & ideas", shock: "Land & livelihood", temper: "Land & livelihood", pace: "All events",
-  law: "Languages & words", authored: "Languages & words", respell: "Languages & words",
-  meaning: "Languages & words", word: "Languages & words", "build-word": "Languages & words",
+  law: "Languages & words", authored: "Languages & words", respell: "Languages & words", script: "Languages & words",
+  meaning: "Languages & words", word: "Languages & words", "build-word": "Languages & words", inscribe: "Languages & words",
 };
 
 function filterDecisions(decisions: DecisionView[], overview: Overview, view: HistoryView): DecisionView[] {
@@ -2221,6 +2223,9 @@ function languageChapterContext(context: Context, variety: number): ChapterConte
         ?? context.overview.communities.find((c) => c.ended === null);
       if (speakers) context.onDialog("law", speakers.id, draft);
     } : undefined,
+    onInscribe: context.running == null && context.onAct
+      ? (title, clauses) => context.onAct!({ kind: "inscribe", variety, title, clauses })
+      : undefined,
     dictionaryView: context.dictionaryViews[variety] ?? INITIAL_DICTIONARY,
     onDictionaryView: (view) => context.onDictionaryView(variety, view),
   };

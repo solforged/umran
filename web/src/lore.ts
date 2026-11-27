@@ -39,7 +39,7 @@ import {
   WholeWord,
   type LucideIcon,
 } from "lucide-react";
-import type { AgreementKind, AgreementRole, AgreementView, Annal, ClimateView, Community, ContactKind, Ethos, EthosAxis, Law, LawPreview, Livelihood, MeaningRelation, MeaningTier, Mechanism, Overview, PlaceExonym, PlaceName, PronounCase, ReadEngine, ReligionView, Rendering, RuleStatus, SchismCause, Seasons, ShockKind, SimMode, StateView, StressRule, Tenet, Terrain, TravelLeg, WorldMap } from "./model";
+import type { AgreementKind, AgreementRole, AgreementView, Alignment, Annal, ClimateView, Community, ContactKind, Ductus, Ethos, EthosAxis, Law, LawPreview, Livelihood, MeaningRelation, MeaningTier, Mechanism, Overview, PlaceExonym, PlaceName, PronounCase, ReadEngine, ReligionView, Rendering, RuleStatus, SchismCause, ScriptKind, Seasons, ShockKind, SimMode, StateView, StressRule, Tenet, Terrain, TravelLeg, WorldMap } from "./model";
 import { YEARS } from "./model";
 import { findAnnal } from "./history";
 
@@ -489,6 +489,10 @@ export const TERMS = {
   grammaticalization: "A word or construction developing a grammatical role; here an ordinary lexical word also supplies a separate marker.",
   fusion: "A separate grammatical word becoming attached to its neighbour.",
   analogy: "A form changing to follow a pattern found in other forms.",
+  ergative: "Grammatical alignment that treats the subject of an intransitive verb and the object of a transitive verb alike, while marking the transitive agent separately, as in Basque and Sumerian.",
+  abjad: "A writing system whose main letters stand for consonants, leaving short vowels unwritten or marked with optional points, as in Phoenician and Aramaic.",
+  abugida: "A writing system in which each consonant sign carries an inherent vowel, while other vowels or a bare consonant are shown by attached marks, as in Brahmi and Ge'ez.",
+  syllabary: "A writing system whose unit signs stand for whole syllables rather than single consonants and vowels, as in Linear B and Japanese kana.",
   IPA: "International Phonetic Alphabet: symbols for speech sounds.",
 } as const;
 
@@ -555,6 +559,25 @@ export const POSSESSOR_PHRASE = {
   before: { choice: "the possessor first (“child — fish”)", prose: "the possessor comes before", summary: "possessor before" },
   after: { choice: "the possessor last (“fish — child”)", prose: "the possessor comes after", summary: "possessor after" },
 } as const;
+
+export const ALIGNMENT_PHRASE: Record<Alignment, { choice: string; prose: string; summary: string }> = {
+  accusative: { choice: "nominative and accusative (mark the object)", prose: "nominative and accusative alignment groups subjects together", summary: "accusative alignment" },
+  ergative: { choice: "ergative and absolutive (mark the transitive agent)", prose: "ergative alignment marks the transitive agent", summary: "ergative alignment" },
+};
+
+export const SCRIPT_KIND_INFO: Record<ScriptKind, { name: string; article: string; summary: string }> = {
+  alphabet: { name: "Alphabet", article: "an alphabet", summary: "Separate signs for consonants and vowels." },
+  abjad: { name: "Abjad", article: "an abjad", summary: "Consonant letters, with vowel carrier at word onset and long-vowel letters." },
+  abugida: { name: "Abugida", article: "an abugida", summary: "Consonant signs carrying an inherent vowel, with diacritics for other vowels and bare codas." },
+  syllabary: { name: "Syllabary", article: "a syllabary", summary: "Unit signs for consonant-vowel syllables alongside bare coda signs." },
+};
+
+export const DUCTUS_NAME: Record<Ductus, string> = {
+  chiselled: "chiselled epigraphic strokes",
+  reed: "slanted reed-pen strokes",
+  barred: "letters hung beneath a head-bar",
+  rounded: "curved bowls and arches",
+};
 
 /** What the pronouns do about the object, beside the nouns. */
 export const PRONOUN_CASE_PHRASE: Record<PronounCase, string | null> = {
