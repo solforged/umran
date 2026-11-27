@@ -63,8 +63,8 @@
 .compared-root { display: block; padding: .15rem .35rem; min-height: 1.5em; background: color-mix(in srgb, var(--root, transparent) 24%, transparent); }
 @media (max-width: 839px) {
   .desk-reading { grid-template-columns: minmax(0, 1fr); }
-  .desk-correspondences > ul { display: flex; flex-wrap: wrap; gap: .3rem; }
-  .desk-correspondences > ul > li { flex: 1 1 9rem; margin: 0; }
+  .desk-correspondences > ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: .3rem; }
+  .desk-correspondences > ul > li { margin: 0; }
   .desk-word-evidence.revealed { grid-template-columns: minmax(0, 1fr); }
   .desk-row-record { margin-top: .3rem; }
 }

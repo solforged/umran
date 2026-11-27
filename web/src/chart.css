@@ -34,8 +34,7 @@
   margin-right: 0.08em;
 }
 
-:root th,
-:root .modal {
+:root th {
   background: transparent;
 }
 
@@ -516,7 +515,13 @@
   bottom: 3rem;
   max-width: calc(100% - 5rem);
 }
-:root .stage:not(.setup) .mapview :is(.chart-scale, svg.chart-rose) { bottom: 3.5rem; }
+:root .stage:not(.setup) .mapview :is(.chart-scale, svg.chart-rose) { bottom: 3.4rem; }
+@media (max-width: 839px) {
+  :root .stage:not(.setup) .mapview svg.chart-rose { right: 0.8rem; bottom: 3.2rem; width: 3.4rem; height: 3.7rem; }
+  :root .stage:not(.setup) .mapview.projection-chart .chart-scale { right: 4.8rem; bottom: 3.4rem; max-width: calc(100% - 19rem); }
+  :root .stage:not(.setup) .mapview.projection-globe .chart-scale { left: auto; right: 0.8rem; transform: none; bottom: 3.4rem; }
+  :root .mapview .chart-scale .chart-help { display: none; }
+}
 @media (max-width: 599px) {
   :root .mapview .chart-scale .chart-help { display: none; }
   :root .setup .map-hint { max-width: calc(100% - 3.2rem); }
@@ -758,9 +763,9 @@
 .chart-legend {
   position: absolute;
   left: .75rem;
-  bottom: 3.5rem;
-  width: min(19rem, calc(100% - 8rem));
-  padding: .45rem .6rem;
+  bottom: 3.4rem;
+  width: min(19rem, calc(100% - 14rem));
+  padding: .4rem .55rem;
   border-block: 1px solid var(--ink-soft);
   background: color-mix(in srgb, var(--paper) 94%, transparent);
   font-size: .76rem;
@@ -785,6 +790,7 @@
 .legend-veil { height: .65rem; background: var(--paper-raised); border: 1px dashed var(--ink-soft); }
 .chart-legend-zoom { display: none; }
 .zoom-far .chart-legend-zoom { display: block; }
+.setup .mapview .chart-legend { bottom: 4.8rem; }
 @media (max-width: 599px) {
   .chart-legend { left: .5rem; bottom: .5rem; width: min(19rem, calc(100% - 4rem)); font-size: .7rem; padding: .35rem .45rem; }
   .chart-legend-colours { max-height: 2.5rem; }

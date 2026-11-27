@@ -2,9 +2,11 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { closeClosingDialogs, motionDuration } from "../motion";
 
-/// Short titles open with the boxed initial; a question or a sentence reads as prose without it.
+/// Short titles open with the boxed initial; a question, a sentence, or a
+/// title starting with a one-letter article reads as prose without it.
 export function plainTitle(title: string) {
-  return /[?.]$|:/.test(title) || title.trim().split(/\s+/).length > 4;
+  const trimmed = title.trim();
+  return /[?.]$|:/.test(trimmed) || /^[AI]\s/i.test(trimmed) || trimmed.split(/\s+/).length > 4;
 }
 
 export function Modal({ open, title, onClose, children, wide = false, footer, initialFocus }: {

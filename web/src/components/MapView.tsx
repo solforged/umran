@@ -2169,7 +2169,7 @@ export function MapView({
         {onProjection ? <MapProjectionSwitch value={projection} onChange={onProjection} /> : null}
         {viewpointControl}
       </div> : null}
-      {zoomable ? <aside className="chart-legend" data-map-furniture aria-label="Chart key">
+      {zoomable && (overview.communities.length > 0 || settlement || tint.kind !== "peoples") ? <aside className="chart-legend" data-map-furniture aria-label="Chart key">
         <h3>{key.title}</h3>
         <ul className="chart-legend-colours">
           {key.entries.map((entry, index) => <li key={index}>

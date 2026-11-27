@@ -30,6 +30,9 @@
 .book-running-head { display: flex; align-items: baseline; gap: 1rem; color: var(--ink-soft); font-family: var(--display); font-size: .8rem; letter-spacing: .06em; }
 .book-running-head > span { flex: 1; }
 .book-running-head > button { font-family: inherit; font-size: inherit; }
+@media (min-width: 600px) {
+  .book-running-head > button { display: none; }
+}
 .book-chapter > h2 { font-family: var(--display); font-size: 2rem; font-weight: 500; margin: 1.5rem 0; }
 /* Initials may decorate prose, never the book's headings or its seal. */
 :root .book :is(h1, h2, h3, h4, h5, h6)::first-letter {

@@ -814,7 +814,7 @@
 /* Voices: every preset as the words this people would have under it. */
 .founding-voices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
   gap: 0.45rem;
   margin: 0.9rem 0 0.2rem;
 }
@@ -856,8 +856,8 @@
 
 .founding-voice-words {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.3rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem 0.55rem;
 }
 
 .founding-voice-words > span {
@@ -866,8 +866,11 @@
 }
 
 .founding-voice-words i {
-  font: italic 1.08rem var(--display);
-  overflow-wrap: anywhere;
+  font: italic 1.02rem var(--display);
+  overflow-wrap: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .founding-voice-words small {
@@ -1166,8 +1169,13 @@
     grid-template-rows: auto minmax(0, 45fr) minmax(0, 55fr) auto;
     grid-template-areas: "rail" "map" "pedia" "time";
   }
-  .founding-rail { padding-right: 3rem; gap: .5rem; }
-  .founding-steps li + li::before { width: .4rem; }
+  .founding-rail { padding-right: 3rem; gap: .45rem; }
+  .founding-steps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: .1rem; }
+  .founding-steps li + li::before { width: .35rem; margin-right: .1rem; }
+  :root .founding-steps button,
+  .founding-steps-last { font-size: .86rem; padding: .2rem .28rem; gap: .25rem; white-space: nowrap; }
+  .founding-sizes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .founding-sizes legend { grid-column: 1 / -1; }
   :root .setup.founding[data-step] .stage-map { margin: 0; box-shadow: none; }
   :root .setup.founding[data-step] .founding-plate {
     grid-area: pedia;

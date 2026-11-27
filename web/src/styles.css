@@ -241,13 +241,16 @@ button.link {
   outline-offset: 2px;
 }
 
+input[type="text"],
 input[type="search"],
 input[type="number"],
 input:not([type]),
+textarea,
 select {
   border: 1px solid var(--line);
   border-bottom-color: var(--ink-soft);
   background: var(--paper-raised);
+  color: var(--ink);
   border-radius: 2px;
   padding: 0.28rem 0.55rem;
 }
@@ -707,8 +710,17 @@ tbody tr.selected {
   border-radius: 10px;
   padding: 0;
   width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
   background: var(--paper-raised);
   color: var(--ink);
+}
+
+.modal[open],
+.modal[data-closing] {
+  display: flex;
+  flex-direction: column;
+  height: fit-content;
 }
 
 .modal-wide {
@@ -721,11 +733,13 @@ tbody tr.selected {
 
 .modal-head,
 .modal-foot {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
+  background: var(--paper-raised);
 }
 
 .modal-head {
@@ -754,9 +768,11 @@ tbody tr.selected {
 }
 
 .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 1rem;
-  max-height: 70dvh;
   overflow: auto;
+  background: var(--paper-raised);
 }
 
 .icon-btn {
@@ -823,6 +839,7 @@ tbody tr.selected {
 }
 
 .modal-body:has(> .designer) .designer-actions {
+  bottom: -0.65rem;
   margin: 0 -0.65rem -0.65rem;
   padding: 0.5rem 0.65rem;
 }
@@ -1534,6 +1551,7 @@ button.icon,
   min-width: 0;
 }
 
+button.icon.folio-back,
 .folio-back {
   display: inline-flex;
   align-items: center;
