@@ -1,8 +1,7 @@
 use umran_sim::harmony::{Harmony, Trigger};
 use umran_sim::{Params, SoundProfile, World};
 
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 #[test]
 #[ignore = "40 seeds over 4,000 years plus the full sample recipe"]

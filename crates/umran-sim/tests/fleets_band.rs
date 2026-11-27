@@ -1,7 +1,6 @@
 #[path = "../examples/support/fleets.rs"]
 mod fleets;
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 #[test]
 #[ignore = "40 mixed-size six-people worlds over 4,000 years plus the full sample recipe"]

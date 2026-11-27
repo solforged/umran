@@ -1,6 +1,5 @@
 //! cargo run --release -p umran-web --example names
-#[path = "support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 fn main() {
     let world = sample::sample().world_at(160);

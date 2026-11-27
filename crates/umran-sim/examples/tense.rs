@@ -4,8 +4,7 @@ use umran_sim::concepts::by_id;
 use umran_sim::grammar::{MarkerKind, MarkerOrigin, NoticeKind};
 use umran_sim::{Category, Params, SoundProfile, World};
 
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 fn main() {
     let mut args = std::env::args().skip(1);

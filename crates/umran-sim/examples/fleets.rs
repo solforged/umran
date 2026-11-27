@@ -2,8 +2,7 @@
 //! cargo run --release -p umran-sim --example fleets -- [seeds] [generations]
 #[path = "support/fleets.rs"]
 mod fleets;
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 fn main() {
     let mut args = std::env::args().skip(1);

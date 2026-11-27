@@ -3,8 +3,7 @@ use serde_json::{Value, json};
 use std::collections::HashMap;
 use umran_sim::{Contact, Field, HistoryPoint, Naming, Params, Revelation, SoundProfile};
 
-#[path = "../../examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 #[test]
 fn v6_sample_keeps_its_river_coast_conquest_and_sacred_language() {

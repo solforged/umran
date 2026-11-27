@@ -1,7 +1,6 @@
 use umran_sim::{Params, SoundProfile, World, WorldEvent};
 
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 #[derive(Debug, Default)]
 struct Counts {

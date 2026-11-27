@@ -5,8 +5,7 @@ use umran_sim::grammar::{GrammarEvent, MarkerKind, MarkerOrigin, NoticeKind, Sid
 use umran_sim::rng::{key, stream};
 use umran_sim::{Category, GrammarChoice, MinimalWord, Params, SoundProfile, StressRule, World};
 
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 const CATEGORIES: [Category; 2] = [Category::Future, Category::Progressive];
 

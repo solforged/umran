@@ -2,8 +2,7 @@
 use umran_sim::grammar::{Category, MarkerKind, NoticeKind};
 use umran_sim::{Params, SoundProfile, World};
 
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 fn share(world: &World) -> f32 {
     let grammar = &world.varieties[0].grammar;

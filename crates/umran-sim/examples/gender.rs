@@ -1,7 +1,6 @@
 //! Family-balanced noun-class sizes and inclusive/exclusive pronouns.
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
 use umran_sim::gender::ClassChoice;
+use umran_sim::sample;
 use umran_sim::{Params, SoundProfile, World};
 
 pub const PROFILES: [&str; 5] = ["familiar", "germanic", "semitic", "polynesian", "finnic"];

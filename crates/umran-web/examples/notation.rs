@@ -1,8 +1,7 @@
 //! cargo run --release -p umran-web --example notation
-#[path = "support/sample.rs"]
-mod sample;
 use serde_json::{Value, json};
 use umran_sim::notation::parse;
+use umran_sim::sample;
 use umran_web::Bench;
 
 fn main() -> Result<(), String> {

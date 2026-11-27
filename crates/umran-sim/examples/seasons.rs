@@ -1,5 +1,4 @@
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 #[path = "support/seasons_band.rs"]
 mod support;
 

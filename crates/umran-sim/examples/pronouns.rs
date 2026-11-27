@@ -1,8 +1,7 @@
 //! Pronoun stability, renewal, court address, and possession across profiles.
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
 use umran_sim::grammar::Category;
 use umran_sim::pronouns::NoticeKind;
+use umran_sim::sample;
 use umran_sim::{Origin, Params, Rise, SoundProfile, World};
 
 pub const PROFILES: [&str; 5] = ["familiar", "germanic", "semitic", "polynesian", "finnic"];

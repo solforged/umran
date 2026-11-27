@@ -1,8 +1,7 @@
 //! cargo run --release -p umran-web --example possessive [seeds] [case] [fusion] [drop]
 //! Default: 40 default-parameter worlds, 4,000 years, five rotating presets.
-#[path = "support/sample.rs"]
-mod sample;
 use umran_sim::grammar::{AgreementKind, AgreementStage};
+use umran_sim::sample;
 use umran_sim::{Params, SoundProfile, World};
 use umran_web::Bench;
 

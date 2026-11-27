@@ -51,6 +51,7 @@ pub mod river_names;
 mod rivers;
 pub mod rng;
 pub mod root;
+pub mod sample;
 pub mod schisms;
 pub mod seasons;
 pub mod settlement;

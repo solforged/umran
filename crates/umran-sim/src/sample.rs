@@ -1,4 +1,5 @@
-use umran_sim::{Action, Chronicle, ContactKind, Craft, LanguageDesign, MapSize, Naming};
+use crate::world::ContactKind;
+use crate::{Action, Chronicle, Craft, LanguageDesign, MapSize, Naming};
 
 /// The actions in web/src/sample.ts, including its fixed map and language seeds.
 pub fn sample() -> Chronicle {

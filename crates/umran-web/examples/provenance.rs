@@ -1,8 +1,7 @@
 //! cargo run --release -p umran-web --example provenance
-#[path = "support/sample.rs"]
-mod sample;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
+use umran_sim::sample;
 use umran_sim::{Event, LoanCause, Origin};
 use umran_web::Bench;
 

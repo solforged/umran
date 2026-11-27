@@ -1,6 +1,5 @@
 //! Lake basins, channel geometry, and surviving hydronyms over 4,000 years.
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 use umran_sim::{MapSize, Naming, Params, SoundProfile, World};
 
 #[derive(Default)]

@@ -1,7 +1,6 @@
 //! Pronoun case timing across isolated founders and the unchanged workbench recipe.
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
 use umran_sim::grammar::{Category, MarkerKind, NoticeKind, PronounCase, WordOrder};
+use umran_sim::sample;
 use umran_sim::{Params, SoundProfile, Variety, World};
 
 #[derive(Default)]

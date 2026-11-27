@@ -3,10 +3,9 @@
 //! Verb person agreement across isolated founders of the five presets, and
 //! the workbench sample's languages with their "I saw you" renderings as
 //! the facade shows them. Rates default to `Params::default()`.
-#[path = "support/sample.rs"]
-mod sample;
 use serde_json::Value;
 use umran_sim::grammar::{Agreement, AgreementKind, AgreementStage};
+use umran_sim::sample;
 use umran_sim::{Params, SoundProfile, World};
 use umran_web::Bench;
 

@@ -1,8 +1,7 @@
 use umran_sim::grammar::{Grammar, GrammarDesign, GrammarPrior, MarkerKind, NoticeKind};
 use umran_sim::{Params, SoundProfile, World};
 
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 #[test]
 #[ignore = "40 seeds x 4000 years and the workbench sample; run in release"]

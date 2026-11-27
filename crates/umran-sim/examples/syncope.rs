@@ -1,6 +1,5 @@
 //! Cluster distributions for the same founding languages as the plausibility audit.
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 #[path = "support/syncope.rs"]
 mod syncope;
 

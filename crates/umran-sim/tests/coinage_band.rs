@@ -1,7 +1,6 @@
 use umran_sim::{ContactKind, Craft, Naming, Params, Revelation, SoundProfile, World, WorldEvent};
 
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 #[test]
 #[ignore = "40 seeds × 4000 years across three profiles, plus the workbench sample"]

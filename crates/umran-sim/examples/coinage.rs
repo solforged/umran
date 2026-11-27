@@ -2,8 +2,7 @@
 //! cargo run --release -p umran-sim --example coinage -- [seeds]
 use umran_sim::{ContactKind, Craft, Naming, Params, Revelation, SoundProfile, World, WorldEvent};
 
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 fn counts(world: &World) -> [usize; 4] {
     let mut out = [0; 4];

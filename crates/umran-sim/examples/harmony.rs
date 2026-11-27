@@ -2,8 +2,7 @@
 use umran_sim::harmony::{Feature, Trigger};
 use umran_sim::{Event, Form, Params, SoundProfile, World};
 
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 
 fn report(world: &World, name: &str) {
     let mut gained = 0;

@@ -1,6 +1,5 @@
 //! cargo run --release -p umran-sim --example purism -- [seeds]
-#[path = "../../umran-web/examples/support/sample.rs"]
-mod sample;
+use umran_sim::sample;
 #[path = "support/purism.rs"]
 mod support;
 
