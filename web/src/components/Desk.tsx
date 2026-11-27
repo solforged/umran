@@ -42,10 +42,9 @@ export function Desk({ first, second, meanings = "core", ctx, onSaveNote, onStar
   const sets = ctx.engine.meaningSets();
   const id = useId();
   return <section className="philologist-desk" aria-label="The philologist’s desk">
-    <p className="desk-introduction">Study the sounds before revealing the record. Family names, colours, and descent stay covered until then.</p>
     <div className="desk-choices">
-      <p>First language <strong>{ctx.overview.varieties[first]?.name ?? "An unrecorded language"}</strong></p>
-      <label htmlFor={`${id}-language`}>Compare with
+      <div className="desk-first"><span className="desk-field-label">First language</span><strong>{ctx.overview.varieties[first]?.name ?? "An unrecorded language"}</strong></div>
+      <label htmlFor={`${id}-language`}><span className="desk-field-label">Compare with</span>
         <select id={`${id}-language`} value={other ?? ""} disabled={!choices.length} onChange={(event) => setChosen(Number(event.currentTarget.value))}>
           {!choices.length ? <option value="">No other living language</option> : null}
           {choices.map((variety) => <option key={variety.id} value={variety.id}>{variety.name}</option>)}
@@ -63,7 +62,7 @@ export function Desk({ first, second, meanings = "core", ctx, onSaveNote, onStar
 
 function MeaningChoice({ reading, value, onChange, id }: { reading: Read<MeaningSet[]>; value: string; onChange: (value: string) => void; id: string }) {
   const sets = use(reading);
-  return <label htmlFor={id}>Meanings
+  return <label htmlFor={id}><span className="desk-field-label">Meanings</span>
     <select id={id} value={value} onChange={(event) => onChange(event.currentTarget.value)}>
       {sets.map((set) => <option key={set.id} value={set.id}>{set.label}</option>)}
     </select>
@@ -105,7 +104,11 @@ function DeskComparison({ first, second, meanings, ctx, onSaveNote, onStartNote 
     <div className="desk-actions">
       <button type="button" onClick={() => setRevealed(true)} disabled={revealed}>{revealed ? "Record revealed" : "Reveal the record"}</button>
       <button type="button" ref={noteButton} onClick={note} disabled={!selected.length || draft !== null}>Note a hypothesis</button>
-      <span className="muted small">{selected.length ? `${selected.length} sound ${selected.length === 1 ? "pair" : "pairs"} selected` : "Select recurring pairs to carry into a note."}</span>
+      <span className="muted small">{selected.length ? `${selected.length} sound ${selected.length === 1 ? "pair" : "pairs"} selected` : "Select recurring pairs below to highlight them or note a hypothesis."}</span>
+      <details className="apparatus-note desk-method-note">
+        <summary>{revealed ? "About the revealed record" : "Blind study · record covered"}</summary>
+        <p>The comparative method reads only current sounds and grammatical evidence, never the family tree. Family names, colours, and descent stay covered until you reveal the record.</p>
+      </details>
     </div>
     {draft ? <form className="margin-editor desk-hypothesis" onSubmit={(event) => { event.preventDefault(); void keep(); }}
       onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); if (!saving) discard(); } }}>
@@ -132,10 +135,7 @@ function DeskComparison({ first, second, meanings, ctx, onSaveNote, onStartNote 
       <div className="desk-evidence">
         {revealed ? <Pending reading={ctx.engine.truth(ctx.generation, first, second, meanings)} label="Reading the independent record…">
           <RecordedComparison comparison={comparison} selected={selected} ctx={ctx} />
-        </Pending> : <>
-          <p className="desk-record-state">The record is covered. The method reads only current sounds and grammatical evidence, never the family tree.</p>
-          <AlignedRows comparison={comparison} selected={selected} ctx={ctx} />
-        </>}
+        </Pending> : <AlignedRows comparison={comparison} selected={selected} ctx={ctx} />}
       </div>
     </div>
   </>;

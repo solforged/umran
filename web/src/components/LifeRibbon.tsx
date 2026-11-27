@@ -1,4 +1,5 @@
 import { use, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { EditionContext } from "../edition";
 import type { ChangeCause, FormView, LawOccurrenceRef, Subject, WordLife } from "../model";
 import { YEARS } from "../model";
 import type { ChapterContext } from "./LanguageChapter";
@@ -109,11 +110,13 @@ function Ribbon({ variety, ctx, selected = null, compact = false, onExpand }: Ri
     void document.fonts.ready.then(() => { if (live) place(); });
     return () => { live = false; resize.disconnect(); };
   }, [lives, compact, span]);
+  const { complete } = use(EditionContext);
   const highlighted = lives.flatMap(ticks).filter((tick) => tick.point.cause.kind === "law" && tick.point.cause.occurrence !== null && sameOccurrence(selected, tick.point.cause.occurrence)).length;
   const shown = lives.flatMap(ticks).find((tick) => tick.key === active?.key) ?? null;
+  const unknownHolders = !compact ? lives.flatMap((life) => life.holders.flatMap((holder, i) => holder.dominantFrom === null ? [{ life, holder, i }] : [])) : [];
   return <figure className={`life-ribbon${compact ? " compact" : ""}`}>
     <figcaption>Six meanings through the years</figcaption>
-    <p className="muted small">{compact ? "Bands trace the recorded holders; focus a tick to read its change." : "Each band is a word that held the meaning; ticks show its recorded forms. Focus or hover a tick to read its change. A faded beginning means the onset of dominance was not recorded."}</p>
+    <p className="muted small">{compact ? "Bands trace the recorded holders; focus a tick to read its change." : "Bands show words that held each meaning; focus or click a tick to inspect its sound law."}</p>
     {compact && onExpand ? <p className="small"><button type="button" className="link" onClick={onExpand}>Read the ribbon in Sound laws →</button></p> : null}
     <div className="life-ribbon-scroll">
       <div className="life-ribbon-chart" ref={chart}>
@@ -157,11 +160,14 @@ function Ribbon({ variety, ctx, selected = null, compact = false, onExpand }: Ri
       </div>
     </div>
     {selected ? <p className="muted small" role="status">{highlighted ? `${highlighted} ${highlighted === 1 ? "tick belongs" : "ticks belong"} to the selected application.` : "This application changed none of the six recorded word lives."}</p> : null}
-    {!compact && lives.some((life) => life.holders.some((holder) => holder.dominantFrom === null)) ? <ul className="life-ribbon-unknown muted small">
-      {lives.flatMap((life) => life.holders.flatMap((holder, i) => holder.dominantFrom === null ? <li key={`${life.concept}:${i}`}>“{life.gloss}”: {holder.forms[0] ? <EvidenceForm form={holder.forms[0].form} /> : "a word"} held this meaning by year {(holder.forms[0]?.generation ?? holder.entered) * YEARS}; the onset of dominance was not recorded.</li> : []))}
-    </ul> : null}
-    {!compact || shown ? <div className="life-ribbon-reading" id={description}>
-      {shown ? <><span className="gen">{shown.point.generation * YEARS}</span><span>“{shown.gloss}”: {shown.before ? <><EvidenceForm form={shown.before} /> → </> : null}<EvidenceForm form={shown.point.form} />. <ChangeCauseText cause={shown.point.cause} ctx={ctx} />.</span></> : <p className="muted small">Choose a tick to read before → after and what caused it.</p>}
+    {shown ? <div className="life-ribbon-reading" id={description}>
+      <span className="gen">{shown.point.generation * YEARS}</span><span>“{shown.gloss}”: {shown.before ? <><EvidenceForm form={shown.before} /> → </> : null}<EvidenceForm form={shown.point.form} />. <ChangeCauseText cause={shown.point.cause} ctx={ctx} />.</span>
     </div> : null}
+    {unknownHolders.length ? <details className="apparatus-note" open={complete || undefined}>
+      <summary>Faded band beginnings ({unknownHolders.length}) · dominance onset unrecorded</summary>
+      <ul className="life-ribbon-unknown muted small">
+        {unknownHolders.map(({ life, holder, i }) => <li key={`${life.concept}:${i}`}>“{life.gloss}”: {holder.forms[0] ? <EvidenceForm form={holder.forms[0].form} /> : "a word"} held this meaning by year {(holder.forms[0]?.generation ?? holder.entered) * YEARS}; the onset of dominance was not recorded.</li>)}
+      </ul>
+    </details> : null}
   </figure>;
 }

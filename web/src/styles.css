@@ -59,6 +59,7 @@
   --serif: "Umran Latin", "Iowan Old Style", Palatino, Georgia, serif;
   --sans: "Umran Latin", "Iowan Old Style", Palatino, Georgia, serif;
   --mono: "Umran Latin", Georgia, serif;
+  --code: ui-monospace, "SF Mono", Menlo, Consolas, "Umran Latin", monospace;
   --display: "IM Fell English", "Umran Latin", Georgia, serif;
   --caps: "IM Fell English SC", "Umran Latin", Georgia, serif;
   --initial: "IM Fell English", "Umran Latin", serif;
@@ -245,9 +246,60 @@ input[type="number"],
 input:not([type]),
 select {
   border: 1px solid var(--line);
+  border-bottom-color: var(--ink-soft);
   background: var(--paper-raised);
-  border-radius: 6px;
-  padding: 0.35rem 0.5rem;
+  border-radius: 2px;
+  padding: 0.28rem 0.55rem;
+}
+
+select {
+  appearance: none;
+  padding-right: 1.65rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink-soft) 50%),
+    linear-gradient(135deg, var(--ink-soft) 50%, transparent 50%);
+  background-position:
+    calc(100% - 0.8rem) 52%,
+    calc(100% - 0.5rem) 52%;
+  background-size: 0.32rem 0.32rem;
+  background-repeat: no-repeat;
+}
+
+select:hover:not(:disabled),
+input[type="search"]:hover:not(:disabled),
+input[type="number"]:hover:not(:disabled) {
+  border-color: var(--ink-soft);
+}
+
+code {
+  font-family: var(--code);
+  font-size: 0.9em;
+}
+
+/* Compact methodological notes tucked out of the primary specimen flow. */
+.apparatus-note {
+  margin: 0.25rem 0 0.65rem;
+  font-size: var(--dense-size);
+  color: var(--ink-soft);
+}
+
+.apparatus-note > summary {
+  cursor: pointer;
+  width: fit-content;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.apparatus-note > summary:hover {
+  color: var(--accent);
+}
+
+.apparatus-note > p,
+.apparatus-note > ul {
+  margin: 0.3rem 0 0;
+  padding-inline-start: 0.65rem;
+  border-inline-start: 2px solid var(--line);
+  line-height: 1.4;
 }
 
 .row {

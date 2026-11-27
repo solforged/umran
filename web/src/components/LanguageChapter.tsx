@@ -350,7 +350,10 @@ export function Lexicon({ variety, ctx }: SectionProps) {
   const [view, setView] = useState(INITIAL_DICTIONARY);
   const { complete, apparatus } = use(EditionContext);
   return <div className="language-section">
-    <p className="muted small">The vocabulary by field first, each word tinted by where it came from; then every current meaning, with spelling, speech, and origin. Search and origin filters include every current competing word; matching forms appear beneath their meaning. Open a word’s evidence for competitors, stretched senses, <Explained term="paradigm">paradigms</Explained>, and family cognates.</p>
+    <details className="apparatus-note" open={complete || undefined}>
+      <summary>How the lexicon is arranged · {variety.words.toLocaleString()} {variety.words === 1 ? "word" : "words"}</summary>
+      <p>Vocabulary by semantic field first, tinted by origin, followed by every current meaning. Search and origin filters include competing words, and each entry opens competitors, stretched senses, <Explained term="paradigm">paradigms</Explained>, and cognates.</p>
+    </details>
     <Dictionary engine={ctx.engine} version={ctx.version} generation={ctx.generation} variety={variety.id}
       view={complete ? INITIAL_DICTIONARY : ctx.dictionaryView ?? view} onView={ctx.onDictionaryView ?? setView}
       onConcept={(concept) => ctx.open({ kind: "word", variety: variety.id, concept })}
