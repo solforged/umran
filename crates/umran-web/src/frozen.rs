@@ -8,7 +8,7 @@
 use crate::annals::Annal;
 use crate::extract::{NameQuarry, name_quarry};
 use crate::notebook::Document;
-use crate::phrasebook::{Phrase, phrases};
+use crate::phrasebook::{Phrase, phrases_in_world};
 use crate::{
     Bench, CityView, CommunityView, ContactView, ContinentView, CraftView, LakeNamesView,
     LexiconRow, MoveView, PlaceView, ReadView, ReligionView, RiverNamesView, StateView,
@@ -103,7 +103,7 @@ impl Bench {
                     variety,
                     lexicon: lexicon_rows(world, id)?,
                     name_quarry: name_quarry(world, id)?,
-                    phrasebook: phrases(&world.varieties[id], world.generation),
+                    phrasebook: phrases_in_world(world, id, world.generation),
                 })
             })
             .collect::<Result<_, String>>()?;

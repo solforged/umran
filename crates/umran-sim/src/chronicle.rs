@@ -68,7 +68,10 @@ use std::collections::BTreeMap;
 /// Revision 68 adds directed conquest, contact parting, state collapse and
 /// standardization, conversion and schism, ecological shocks, spelling reform,
 /// simulation pace modes, and morphological or borrowed word authoring.
-pub const ENGINE_REVISION: u32 = 68;
+/// Revision 69 adds ergative alignment, adposition and modifier order, crossed
+/// nominal inflection, writing systems with script diffusion, and corpus
+/// inscriptions.
+pub const ENGINE_REVISION: u32 = 69;
 /// Revision 33 replaces flat geography and its region identities with a sphere.
 /// Earlier region-targeted actions cannot be replayed on the spherical mesh.
 pub const SPHERICAL_GEOGRAPHY_REVISION: u32 = 33;
@@ -208,6 +211,16 @@ pub enum Action {
         variety: usize,
         concept: String,
         build: crate::WordBuild,
+    },
+    Script {
+        variety: usize,
+        script: crate::ScriptKind,
+        direction: crate::ScriptDirection,
+    },
+    Inscribe {
+        variety: usize,
+        title: String,
+        clauses: Vec<crate::ClauseSpec>,
     },
 }
 
@@ -382,7 +395,9 @@ impl Action {
             Action::Law { variety, .. }
             | Action::Authored { variety, .. }
             | Action::Word { variety, .. }
-            | Action::Respell { variety } => *variety = tongue(*variety)?,
+            | Action::Respell { variety }
+            | Action::Script { variety, .. }
+            | Action::Inscribe { variety, .. } => *variety = tongue(*variety)?,
             Action::BuildWord { variety, build, .. } => {
                 *variety = tongue(*variety)?;
                 if let crate::WordBuild::Loan { from, .. } = build {
@@ -1432,6 +1447,20 @@ fn apply(world: &mut World, action: &Action, index: usize) -> Result<(), String>
         } => {
             world.build_word(*variety, concept, build)?;
         }
+        Action::Script {
+            variety,
+            script,
+            direction,
+        } => {
+            world.set_script(*variety, *script, *direction)?;
+        }
+        Action::Inscribe {
+            variety,
+            title,
+            clauses,
+        } => {
+            world.inscribe(*variety, title.clone(), clauses.clone())?;
+        }
     }
     if !matches!(action, Action::Run { .. }) {
         world.decisions.push(crate::world::Decision {
@@ -1477,6 +1506,8 @@ mod tests {
             && a.communities == b.communities
             && a.states == b.states
             && a.religions == b.religions
+            && a.scripts == b.scripts
+            && a.inscriptions == b.inscriptions
             && a.varieties.len() == b.varieties.len()
             && a.varieties
                 .iter()
@@ -3152,6 +3183,157 @@ mod tests {
         let words_before = c.latest().varieties[0].laws.len();
         c.act(Action::Run { generations: 4 }).unwrap();
         assert_eq!(c.latest().varieties[0].laws.len(), words_before);
+
+        let replayed = Chronicle::from_recipe(&c.recipe()).unwrap();
+        assert!(same(c.latest(), replayed.latest()));
+    }
+
+    #[test]
+    fn scripts_crossed_nominals_alignment_and_inscriptions_round_trip() {
+        let mut c = Chronicle::new(23, MapSize::Small);
+        let land_a = c
+            .latest()
+            .map
+            .regions
+            .iter()
+            .position(|r| r.terrain.is_land())
+            .unwrap();
+        let land_b = c.latest().map.regions[land_a]
+            .neighbours
+            .iter()
+            .copied()
+            .find(|&n| c.latest().map.regions[n].terrain.is_land())
+            .unwrap();
+
+        let mut design_a = LanguageDesign::preset("semitic", 3).unwrap();
+        design_a.grammar.alignment = Some(crate::Alignment::Ergative);
+        design_a.grammar.plural = crate::GrammarChoice::Suffix;
+        design_a.grammar.object = Some(crate::GrammarChoice::Suffix);
+        design_a.grammar.genitive = Some(crate::GrammarChoice::Suffix);
+
+        c.act(Action::Found {
+            naming: Naming::People,
+            design: design_a,
+            seed: 101,
+            power: 0.7,
+            openness: 0.5,
+            region: Some(land_a),
+            livelihood: Some(Livelihood::Farming),
+            ethos: None,
+        })
+        .unwrap();
+        c.act(Action::Found {
+            naming: Naming::People,
+            design: LanguageDesign::preset("germanic", 5).unwrap(),
+            seed: 202,
+            power: 0.5,
+            openness: 0.6,
+            region: Some(land_b),
+            livelihood: Some(Livelihood::Farming),
+            ethos: None,
+        })
+        .unwrap();
+
+        assert_eq!(
+            c.latest().varieties[0].grammar.alignment,
+            crate::Alignment::Ergative
+        );
+
+        // Crossed plural + object inflection builds stem + plural + case.
+        let sample_word = {
+            let v0 = &c.latest().varieties[0];
+            let dog = v0
+                .lexicon
+                .word_for(c.latest().concepts.by_id("dog").unwrap())
+                .unwrap();
+            let sg_dir = v0
+                .grammar
+                .inflect_nominal(dog, false, None, &v0.morphology, v0.stress(), 0)
+                .unwrap();
+            let pl_dir = v0
+                .grammar
+                .inflect_nominal(dog, true, None, &v0.morphology, v0.stress(), 0)
+                .unwrap();
+            let pl_obj = v0
+                .grammar
+                .inflect_nominal(
+                    dog,
+                    true,
+                    Some(crate::Category::Object),
+                    &v0.morphology,
+                    v0.stress(),
+                    0,
+                )
+                .unwrap();
+            assert_ne!(sg_dir.pieces, pl_dir.pieces);
+            assert_ne!(pl_dir.pieces, pl_obj.pieces);
+            assert!(pl_obj.plural_audible && pl_obj.case_audible);
+            dog.form.clone()
+        };
+
+        // Learning writing invents a script; contact spreads a daughter script.
+        c.act(Action::Craft {
+            community: 0,
+            craft: Craft::Writing,
+        })
+        .unwrap();
+        let s0 = c.latest().varieties[0]
+            .script
+            .expect("writing invents script");
+        assert!(!c.latest().scripts[s0].encode(&sample_word).is_empty());
+
+        // Reforming to each script kind produces valid glyphs and preserves lineage.
+        for script in [
+            crate::ScriptKind::Abjad,
+            crate::ScriptKind::Abugida,
+            crate::ScriptKind::Syllabary,
+            crate::ScriptKind::Alphabet,
+        ] {
+            c.act(Action::Script {
+                variety: 0,
+                script,
+                direction: crate::ScriptDirection::Rtl,
+            })
+            .unwrap();
+            let sid = c.latest().varieties[0].script.unwrap();
+            assert_eq!(c.latest().scripts[sid].kind, script);
+            assert!(!c.latest().scripts[sid].encode(&sample_word).is_empty());
+        }
+
+        c.act(Action::Inscribe {
+            variety: 0,
+            title: "Stela of the Stones".into(),
+            clauses: vec![crate::ClauseSpec {
+                kind: crate::ClauseKind::Transitive,
+                subject: crate::NounPhraseSpec {
+                    concept: "person".into(),
+                    modifier: Some("good".into()),
+                    plural: true,
+                    possessor: None,
+                    possessor_plural: false,
+                },
+                verb: Some("see".into()),
+                object: Some(crate::NounPhraseSpec {
+                    concept: "stone".into(),
+                    modifier: Some("big".into()),
+                    plural: true,
+                    possessor: None,
+                    possessor_plural: false,
+                }),
+                predicate: None,
+                locative: Some(crate::NounPhraseSpec {
+                    concept: "mountain".into(),
+                    modifier: None,
+                    plural: false,
+                    possessor: None,
+                    possessor_plural: false,
+                }),
+                tense: crate::ClauseTense::Past,
+                negated: false,
+            }],
+        })
+        .unwrap();
+        assert_eq!(c.latest().inscriptions.len(), 1);
 
         let replayed = Chronicle::from_recipe(&c.recipe()).unwrap();
         assert!(same(c.latest(), replayed.latest()));

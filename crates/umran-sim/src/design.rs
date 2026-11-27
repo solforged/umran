@@ -537,6 +537,9 @@ mod tests {
     fn assert_founding_grammar(variety: &Variety, expected: GrammarDesign) {
         assert_eq!(Some(variety.grammar.order), expected.order);
         assert_eq!(Some(variety.grammar.possessor), expected.possessor);
+        assert_eq!(Some(variety.grammar.alignment), expected.alignment);
+        assert_eq!(Some(variety.grammar.adposition), expected.adposition);
+        assert_eq!(Some(variety.grammar.modifier), expected.modifier);
         for category in Category::ALL {
             let marker = variety
                 .grammar

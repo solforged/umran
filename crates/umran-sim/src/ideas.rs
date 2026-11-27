@@ -459,6 +459,15 @@ impl World {
         k.crafts.sort();
         let v = k.variety;
         if craft == Craft::Writing {
+            let donor_script = from.and_then(|teacher| {
+                let tv = self.communities[teacher].variety;
+                self.varieties[tv].script.or_else(|| {
+                    self.varieties[tv]
+                        .high
+                        .and_then(|h| self.varieties[h].script)
+                })
+            });
+            self.adopt_script_for(v, Some(community), donor_script);
             self.begin_writing(v);
         }
         self.record_event(WorldEvent::Learnt {
@@ -480,6 +489,7 @@ impl World {
         for c in self.living().collect::<Vec<_>>() {
             let v = self.communities[c].variety;
             if self.holds(c, Need::Craft(Craft::Writing)) {
+                self.adopt_script_for(v, Some(c), None);
                 self.begin_writing(v);
             }
             for concept in self.concepts.ids() {

@@ -120,6 +120,30 @@ pub enum PossessorOrder {
     After,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Alignment {
+    #[default]
+    Accusative,
+    Ergative,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AdpositionOrder {
+    #[default]
+    Postposition,
+    Preposition,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ModifierOrder {
+    #[default]
+    Before,
+    After,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GrammarDesign {
@@ -140,6 +164,12 @@ pub struct GrammarDesign {
     pub genitive: Option<GrammarChoice>,
     #[serde(default)]
     pub classes: Option<crate::gender::ClassChoice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<Alignment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adposition: Option<AdpositionOrder>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modifier: Option<ModifierOrder>,
 }
 impl Default for GrammarDesign {
     fn default() -> Self {
@@ -153,6 +183,9 @@ impl Default for GrammarDesign {
             progressive: None,
             genitive: None,
             classes: None,
+            alignment: None,
+            adposition: None,
+            modifier: None,
         }
     }
 }
@@ -199,6 +232,12 @@ pub struct GrammarPrior {
     pub genitive: Option<GrammarChoice>,
     #[serde(default)]
     pub classes: Option<crate::gender::ClassChoice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alignment: Option<Alignment>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adposition: Option<AdpositionOrder>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modifier: Option<ModifierOrder>,
 }
 impl GrammarPrior {
     pub fn fixed(design: GrammarDesign) -> Self {
@@ -212,6 +251,9 @@ impl GrammarPrior {
             progressive: design.progressive,
             genitive: design.genitive,
             classes: design.classes,
+            alignment: design.alignment,
+            adposition: design.adposition,
+            modifier: design.modifier,
         }
     }
     pub fn draw(self, seed: u64, morphology: &MorphologyPrior) -> GrammarDesign {
@@ -276,6 +318,51 @@ impl GrammarPrior {
                 PossessorOrder::After
             }
         });
+        let alignment = self.alignment.unwrap_or_else(|| {
+            let erg = match order {
+                WordOrder::SOV => 0.28,
+                WordOrder::VSO => 0.24,
+                WordOrder::SVO => 0.10,
+            };
+            let mut rng = stream(seed, &[key("grammar alignment")]);
+            if rng.r#gen::<f32>() < erg {
+                Alignment::Ergative
+            } else {
+                Alignment::Accusative
+            }
+        });
+        let adposition = self.adposition.unwrap_or_else(|| {
+            let post = match order {
+                WordOrder::SOV => 0.90,
+                WordOrder::SVO => {
+                    if possessor == PossessorOrder::Before {
+                        0.35
+                    } else {
+                        0.08
+                    }
+                }
+                WordOrder::VSO => 0.05,
+            };
+            let mut rng = stream(seed, &[key("grammar adposition")]);
+            if rng.r#gen::<f32>() < post {
+                AdpositionOrder::Postposition
+            } else {
+                AdpositionOrder::Preposition
+            }
+        });
+        let modifier = self.modifier.unwrap_or_else(|| {
+            let before = match order {
+                WordOrder::SOV => 0.70,
+                WordOrder::SVO => 0.45,
+                WordOrder::VSO => 0.20,
+            };
+            let mut rng = stream(seed, &[key("grammar modifier")]);
+            if rng.r#gen::<f32>() < before {
+                ModifierOrder::Before
+            } else {
+                ModifierOrder::After
+            }
+        });
         GrammarDesign {
             plural: choices[0],
             past: choices[1],
@@ -289,6 +376,9 @@ impl GrammarPrior {
                 self.classes
                     .unwrap_or_else(|| crate::gender::ClassChoice::draw(seed)),
             ),
+            alignment: Some(alignment),
+            adposition: Some(adposition),
+            modifier: Some(modifier),
         }
     }
 }
@@ -487,6 +577,9 @@ pub struct GrammarSummary {
 pub struct Grammar {
     pub order: WordOrder,
     pub possessor: PossessorOrder,
+    pub alignment: Alignment,
+    pub adposition: AdpositionOrder,
+    pub modifier: ModifierOrder,
     pub markers: Vec<Marker>,
     pub events: Vec<GrammarNotice>,
     pub summary: GrammarSummary,
@@ -512,6 +605,9 @@ impl Default for Grammar {
         Self {
             order: WordOrder::default(),
             possessor: PossessorOrder::default(),
+            alignment: Alignment::default(),
+            adposition: AdpositionOrder::default(),
+            modifier: ModifierOrder::default(),
             markers: Vec::new(),
             events: Vec::new(),
             summary: GrammarSummary::default(),
@@ -548,7 +644,144 @@ pub fn same_sound(a: &Form, b: &Form, stress: StressRule) -> bool {
     a.segs == b.segs && a.stressed_syllable(stress) == b.stressed_syllable(stress)
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct NominalForm {
+    /// Surface words in spoken order; `None` is the noun stem/host, `Some` is a separate particle.
+    pub pieces: Vec<(Form, Option<Category>)>,
+    pub host: usize,
+    pub plural_audible: bool,
+    pub case_audible: bool,
+}
+
 impl Grammar {
+    /// Inflects a nominal or pronoun lexeme for crossed `Number × Case`.
+    /// When both plural and case apply, number stands closer to the stem than
+    /// case (Greenberg Universal 39).
+    pub fn inflect_nominal(
+        &self,
+        word: &crate::lexicon::Lexeme,
+        plural: bool,
+        case: Option<Category>,
+        morphology: &Morphology,
+        stress: StressRule,
+        generation: u32,
+    ) -> Option<NominalForm> {
+        if word.form.segs.is_empty() {
+            return None;
+        }
+        let find_realization = |cat: Category| {
+            word.paradigms
+                .iter()
+                .find(|p| p.category == cat)?
+                .realizations
+                .iter()
+                .filter(|r| r.born <= generation && r.retired.is_none() && r.share > 0.0)
+                .max_by(|a, b| a.share.total_cmp(&b.share))
+        };
+        let pl_rel = if plural {
+            find_realization(Category::Plural)
+        } else {
+            None
+        };
+        let case_rel = case.and_then(find_realization);
+        if plural && pl_rel.is_none() {
+            return None;
+        }
+        let single_pieces =
+            |rel: &Realization, cat: Category| -> (Vec<(Form, Option<Category>)>, usize) {
+                let forms = self.surface_at(&word.form, rel, generation);
+                let m = self.marker(rel.marker);
+                let mut host = 0;
+                let mut out = Vec::with_capacity(forms.len());
+                for (idx, f) in forms.into_iter().enumerate() {
+                    let is_particle = m.kind == MarkerKind::Particle
+                        && ((m.side == Side::Prefix && idx == 0)
+                            || (m.side == Side::Suffix && idx == 1));
+                    if !is_particle {
+                        host = idx;
+                    }
+                    out.push((f, is_particle.then_some(cat)));
+                }
+                (out, host)
+            };
+        match (pl_rel, case_rel, case) {
+            (None, None, _) => Some(NominalForm {
+                pieces: vec![(word.form.clone(), None)],
+                host: 0,
+                plural_audible: false,
+                case_audible: false,
+            }),
+            (Some(pl), None, _) => {
+                let (pieces, host) = single_pieces(pl, Category::Plural);
+                if pieces.iter().any(|(f, _)| f.segs.is_empty()) {
+                    return None;
+                }
+                Some(NominalForm {
+                    pieces,
+                    host,
+                    plural_audible: self.audible(&word.form, pl, stress),
+                    case_audible: false,
+                })
+            }
+            (None, Some(cr), Some(cat)) => {
+                let (pieces, host) = single_pieces(cr, cat);
+                if pieces.iter().any(|(f, _)| f.segs.is_empty()) {
+                    return None;
+                }
+                Some(NominalForm {
+                    pieces,
+                    host,
+                    plural_audible: false,
+                    case_audible: self.audible(&word.form, cr, stress),
+                })
+            }
+            (Some(pl), Some(cr), Some(cat)) => {
+                let (mut pieces, mut host) = single_pieces(pl, Category::Plural);
+                let plural_audible = self.audible(&word.form, pl, stress);
+                let cm = self.marker(cr.marker);
+                let cm_form = historical(&cm.form, &cm.history, generation);
+                let mut case_audible = false;
+                match cm.kind {
+                    MarkerKind::Bound if !cm_form.segs.is_empty() => {
+                        let stem = pieces[host].0.clone();
+                        let (mut joined, edge) = match cm.side {
+                            Side::Prefix => morphology.join_with_edge(cm_form, &stem),
+                            Side::Suffix => morphology.join_with_edge(&stem, cm_form),
+                        };
+                        if let Some(feature) = self.harmony {
+                            feature.realize_bound(&mut joined, edge, cm.side, &stem);
+                        }
+                        case_audible = !same_sound(&stem, &joined, stress);
+                        pieces[host].0 = joined;
+                    }
+                    MarkerKind::Particle if !cm_form.segs.is_empty() => {
+                        case_audible = true;
+                        match cm.side {
+                            Side::Prefix => {
+                                pieces.insert(0, (cm_form.clone(), Some(cat)));
+                                host += 1;
+                            }
+                            Side::Suffix => {
+                                pieces.push((cm_form.clone(), Some(cat)));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                if pieces.iter().any(|(f, _)| f.segs.is_empty()) {
+                    return None;
+                }
+                Some(NominalForm {
+                    pieces,
+                    host,
+                    plural_audible,
+                    case_audible,
+                })
+            }
+            (None, Some(_), None) | (Some(_), Some(_), None) => unreachable!(),
+        }
+    }
+
     pub fn marker(&self, id: u32) -> &Marker {
         &self.markers[id as usize]
     }
@@ -611,6 +844,9 @@ impl Grammar {
         let mut grammar = Self {
             order: design.order.expect("resolved founding order"),
             possessor: design.possessor.expect("resolved founding possessor"),
+            alignment: design.alignment.expect("resolved founding alignment"),
+            adposition: design.adposition.expect("resolved founding adposition"),
+            modifier: design.modifier.expect("resolved founding modifier"),
             ..Self::default()
         };
         for category in Category::ALL {

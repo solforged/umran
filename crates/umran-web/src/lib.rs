@@ -1085,6 +1085,41 @@ impl Bench {
                     speakers_of(*variety),
                     Some(*variety),
                 ),
+                Action::Script {
+                    variety,
+                    script,
+                    direction,
+                } => (
+                    "script",
+                    format!(
+                        "The author set *{}* to write in {} {} ({}).",
+                        world.varieties[*variety]
+                            .title(world.varieties[*variety].name.form_at(generation)),
+                        match script {
+                            umran_sim::ScriptKind::Alphabet
+                            | umran_sim::ScriptKind::Abjad
+                            | umran_sim::ScriptKind::Abugida => "an",
+                            umran_sim::ScriptKind::Syllabary => "a",
+                        },
+                        script.label(),
+                        match direction {
+                            umran_sim::ScriptDirection::Ltr => "left to right",
+                            umran_sim::ScriptDirection::Rtl => "right to left",
+                        },
+                    ),
+                    speakers_of(*variety),
+                    Some(*variety),
+                ),
+                Action::Inscribe { variety, title, .. } => (
+                    "inscribe",
+                    format!(
+                        "The author inscribed “{title}” in *{}*.",
+                        world.varieties[*variety]
+                            .title(world.varieties[*variety].name.form_at(generation)),
+                    ),
+                    speakers_of(*variety),
+                    Some(*variety),
+                ),
                 Action::Run { .. } => unreachable!("runs are not decisions"),
             };
             views.push(DecisionView {
@@ -2331,6 +2366,7 @@ impl Bench {
                         .collect(),
                     history: history(world, variety, word),
                     paradigms: paradigm_views(world, variety, word),
+                    paradigm_table: paradigm_table_view(world, variety, concept, word),
                 }
             })
             .collect();
@@ -2613,6 +2649,8 @@ impl Bench {
                 | Action::Respell { .. }
                 | Action::Pace { .. }
                 | Action::BuildWord { .. }
+                | Action::Script { .. }
+                | Action::Inscribe { .. }
                 | Action::Craft { .. } => continue,
             };
             let kind = match action {
@@ -3090,6 +3128,7 @@ fn world_view(world: &World) -> WorldView<'_> {
                         .collect(),
                     name_style: v.style,
                     written: v.written,
+                    script: variety_script_view(world, id),
                     sacred_of: world.religions.iter().position(|r| r.sacred == id),
                     classical_of: world.classical_of(id),
                     purism: v
@@ -4542,6 +4581,8 @@ fn decision_kind(action: &Action) -> String {
         Action::Respell { .. } => "a spelling reformed".into(),
         Action::Pace { .. } => "the simulation pace changed".into(),
         Action::BuildWord { concept, .. } => format!("a word built for “{concept}”"),
+        Action::Script { script, .. } => format!("a {} script founded", script.label()),
+        Action::Inscribe { title, .. } => format!("an inscription: “{title}”"),
         Action::Run { .. } => "the years ran".into(),
     }
 }
@@ -4715,6 +4756,8 @@ struct VarietyView<'a> {
     name_style: NameStyle,
     /// The generation it was first written, or last respelled.
     written: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    script: Option<VarietyScriptView>,
     /// The religion whose sacred language it is, if it is one.
     sacred_of: Option<usize>,
     /// The state whose classical form it is, if it is one.
@@ -5192,6 +5235,9 @@ fn grammar_view(world: &World, variety: usize) -> GrammarView {
     GrammarView {
         order: v.grammar.order,
         possessor: v.grammar.possessor,
+        alignment: v.grammar.alignment,
+        adposition: v.grammar.adposition,
+        modifier: v.grammar.modifier,
         marking: if v.grammar.has_object_marking() {
             "case"
         } else {
@@ -5295,7 +5341,11 @@ fn grammar_view(world: &World, variety: usize) -> GrammarView {
                     description: match category {
                         Category::Plural => "Plural marks more than one countable thing.",
                         Category::Past => "Past marks an event before the present.",
-                        Category::Object => "Object marking distinguishes the object of a verb. It applies to count nouns and personal pronouns.",
+                        Category::Object => if v.grammar.alignment == umran_sim::Alignment::Ergative {
+                            "Ergative marking distinguishes the agent of a transitive verb from intransitive subjects and objects."
+                        } else {
+                            "Object marking distinguishes the object of a verb. It applies to count nouns and personal pronouns."
+                        },
                         Category::Future => "Future marks an event after the present.",
                         Category::Progressive => "Progressive marks an event in progress.",
                         Category::Genitive => "Genitive marks a countable possessor.",
@@ -5407,28 +5457,6 @@ fn grammar_pronoun_sample(variety: &Variety, generation: u32) -> Option<PronounS
         first: phrasebook::render_id(variety, generation, "see-past")?.rendering,
         second: phrasebook::render_id(variety, generation, "i-you")?.rendering,
     })
-}
-
-fn sample_determiner(
-    variety: &Variety,
-    concept: &'static str,
-    generation: u32,
-    rendering: &mut GrammarRendering,
-) -> Option<()> {
-    let word = variety
-        .lexicon
-        .word_for(umran_sim::concepts::by_id(concept)?)?;
-    if let Some(class) = variety.gender.agreement(word.id) {
-        let form = class.agreement_at(generation);
-        if !rendering.gloss.is_empty() {
-            rendering.text.push(' ');
-            rendering.ipa.push(' ');
-        }
-        rendering.text.push_str(&variety.spell(form));
-        rendering.ipa.push_str(&form.ipa_stressed(variety.stress()));
-        rendering.gloss.push(format!("DEM.CL{}", class.id));
-    }
-    Some(())
 }
 
 /// One spoken word of a sample: its text, IPA, and gloss.
@@ -6287,6 +6315,9 @@ struct HistoryLine {
 struct GrammarView {
     order: WordOrder,
     possessor: PossessorOrder,
+    alignment: umran_sim::Alignment,
+    adposition: umran_sim::AdpositionOrder,
+    modifier: umran_sim::ModifierOrder,
     marking: &'static str,
     #[serde(rename = "pronounCase")]
     pronoun_case: umran_sim::grammar::PronounCase,
@@ -6479,6 +6510,7 @@ struct RealizationView {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct VariantView<'a> {
     spelled: String,
     said: Option<String>,
@@ -6492,6 +6524,427 @@ struct VariantView<'a> {
     senses: Vec<&'a str>,
     history: Vec<HistoryLine>,
     paradigms: Vec<ParadigmView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    paradigm_table: Option<ParadigmTableView>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct GlyphView {
+    pub(crate) base: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) mark: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) coda: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) length: Option<&'static str>,
+}
+
+impl From<umran_sim::EncodedGlyph> for GlyphView {
+    fn from(g: umran_sim::EncodedGlyph) -> Self {
+        Self {
+            base: g.base_path(),
+            mark: g.mark_path(),
+            coda: g.virama.then_some(umran_sim::scripts::VIRAMA_PATH),
+            length: g.long.then_some(umran_sim::scripts::GEMINATE_PATH),
+        }
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct VarietyScriptView {
+    id: usize,
+    family: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent_variety: Option<usize>,
+    daughters: Vec<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    inventor: Option<usize>,
+    born: u32,
+    kind: umran_sim::ScriptKind,
+    direction: umran_sim::ScriptDirection,
+    ductus: umran_sim::Ductus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    inherent_vowel: Option<&'static str>,
+    specimen: Vec<Vec<GlyphView>>,
+    graphemes: Vec<GraphemeView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct GraphemeView {
+    ipa: &'static str,
+    spelled: String,
+    vowel: bool,
+    glyphs: Vec<GlyphView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ParadigmTableView {
+    kind: &'static str,
+    columns: Vec<&'static str>,
+    rows: Vec<ParadigmRowView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ParadigmRowView {
+    label: String,
+    cells: Vec<ParadigmCellView>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ParadigmCellView {
+    spelled: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    said: Option<String>,
+    ipa: String,
+}
+
+fn variety_script_view(world: &World, variety: usize) -> Option<VarietyScriptView> {
+    let v = &world.varieties[variety];
+    let sid = v.script?;
+    let script = world.scripts.get(sid)?;
+    let parent_variety = script
+        .parent
+        .and_then(|p| world.scripts.get(p))
+        .map(|ps| ps.variety)
+        .filter(|&pv| pv != variety);
+    let mut daughters: Vec<usize> = world
+        .scripts
+        .iter()
+        .filter(|s| s.parent == Some(sid) && s.variety != variety)
+        .map(|s| s.variety)
+        .collect();
+    daughters.sort_unstable();
+    daughters.dedup();
+
+    let (consonants, vowels) = v.inventory();
+    let mut graphemes = Vec::with_capacity(consonants.len() + vowels.len());
+    for &c in &consonants {
+        let single = Form {
+            segs: vec![umran_sim::Seg {
+                phone: c,
+                long: false,
+                tone: None,
+            }],
+            boundaries: Vec::new(),
+            stress: None,
+        };
+        let chart_form = if let (umran_sim::ScriptKind::Abugida, Some(iv)) =
+            (script.kind, script.inherent_vowel)
+        {
+            Form {
+                segs: vec![
+                    umran_sim::Seg {
+                        phone: c,
+                        long: false,
+                        tone: None,
+                    },
+                    umran_sim::Seg {
+                        phone: iv,
+                        long: false,
+                        tone: None,
+                    },
+                ],
+                boundaries: Vec::new(),
+                stress: None,
+            }
+        } else {
+            single.clone()
+        };
+        graphemes.push(GraphemeView {
+            ipa: CATALOG.get(c).ipa(),
+            spelled: v.spell(&chart_form),
+            vowel: false,
+            glyphs: phrasebook::encode_glyphs(script, &chart_form),
+        });
+    }
+    for &vw in &vowels {
+        let single = Form {
+            segs: vec![umran_sim::Seg {
+                phone: vw,
+                long: false,
+                tone: None,
+            }],
+            boundaries: Vec::new(),
+            stress: None,
+        };
+        graphemes.push(GraphemeView {
+            ipa: CATALOG.get(vw).ipa(),
+            spelled: v.spell(&single),
+            vowel: true,
+            glyphs: phrasebook::encode_glyphs(script, &single),
+        });
+    }
+
+    let specimen = SPECIMEN
+        .iter()
+        .filter_map(|&id| {
+            let cid = world.concepts.by_id(id)?;
+            let word = v.lexicon.word_for(cid)?;
+            let frozen_gen = v.written.unwrap_or(world.generation).max(word.born);
+            Some(phrasebook::encode_glyphs(script, word.form_at(frozen_gen)))
+        })
+        .collect();
+
+    Some(VarietyScriptView {
+        id: sid,
+        family: script.family,
+        parent_variety,
+        daughters,
+        inventor: script.inventor,
+        born: script.born,
+        kind: script.kind,
+        direction: script.direction,
+        ductus: script.ductus,
+        inherent_vowel: script.inherent_vowel.map(|p| CATALOG.get(p).ipa()),
+        specimen,
+        graphemes,
+    })
+}
+
+fn paradigm_table_view(
+    world: &World,
+    variety: usize,
+    concept: umran_sim::ConceptId,
+    word: &Lexeme,
+) -> Option<ParadigmTableView> {
+    let v = &world.varieties[variety];
+    let meta = &world.concepts[concept];
+    let stress = v.stress();
+    let has_cat = |cat: Category| {
+        word.paradigms.iter().any(|p| {
+            p.category == cat
+                && p.realizations
+                    .iter()
+                    .any(|r| r.born <= world.generation && r.retired.is_none() && r.share > 0.0)
+        })
+    };
+
+    if meta.class == umran_sim::concepts::Class::Entity
+        && !umran_sim::pronouns::is_pronoun(concept)
+        && meta.categories.allows(Category::Plural)
+    {
+        let has_pl = has_cat(Category::Plural);
+        let mut cases: Vec<(&str, Option<Category>)> = vec![(
+            if v.grammar.alignment == umran_sim::Alignment::Ergative {
+                "Absolutive"
+            } else {
+                "Direct"
+            },
+            None,
+        )];
+        if has_cat(Category::Object) {
+            cases.push((
+                if v.grammar.alignment == umran_sim::Alignment::Ergative {
+                    "Ergative"
+                } else {
+                    "Object"
+                },
+                Some(Category::Object),
+            ));
+        }
+        if has_cat(Category::Genitive) {
+            cases.push(("Genitive", Some(Category::Genitive)));
+        }
+        if !has_pl && cases.len() < 2 {
+            return None;
+        }
+        let columns = if has_pl {
+            vec!["Singular", "Plural"]
+        } else {
+            vec!["Singular"]
+        };
+        let mut rows = Vec::with_capacity(cases.len());
+        for (label, case_cat) in cases {
+            let mut cells = Vec::with_capacity(columns.len());
+            for &pl in if has_pl {
+                &[false, true][..]
+            } else {
+                &[false][..]
+            } {
+                let nom = v.grammar.inflect_nominal(
+                    word,
+                    pl,
+                    case_cat,
+                    &v.morphology,
+                    stress,
+                    world.generation,
+                )?;
+                let forms: Vec<Form> = nom.pieces.into_iter().map(|(f, _)| f).collect();
+                let current_spelled = spell_surface(v, &forms);
+                let frozen_spelled = v.written.and_then(|wg| {
+                    let g = wg.max(word.born);
+                    let mut frozen_word = word.clone();
+                    frozen_word.form = word.form_at(g).clone();
+                    let fnm = v.grammar.inflect_nominal(
+                        &frozen_word,
+                        pl,
+                        case_cat,
+                        &v.morphology,
+                        v.stress_at(g),
+                        g,
+                    )?;
+                    let fforms: Vec<Form> = fnm.pieces.into_iter().map(|(f, _)| f).collect();
+                    Some(spell_surface(v, &fforms))
+                });
+                let spelled = frozen_spelled.unwrap_or_else(|| current_spelled.clone());
+                let said = (spelled != current_spelled).then_some(current_spelled);
+                cells.push(ParadigmCellView {
+                    spelled,
+                    said,
+                    ipa: ipa_surface(&forms, stress),
+                });
+            }
+            rows.push(ParadigmRowView {
+                label: label.to_string(),
+                cells,
+            });
+        }
+        return Some(ParadigmTableView {
+            kind: "nominal",
+            columns,
+            rows,
+        });
+    }
+
+    if meta.class == umran_sim::concepts::Class::Event {
+        let mut tam_cols: Vec<(&'static str, Option<Category>)> = vec![("Present", None)];
+        if has_cat(Category::Past) {
+            tam_cols.push(("Past", Some(Category::Past)));
+        }
+        if has_cat(Category::Future) {
+            tam_cols.push(("Future", Some(Category::Future)));
+        }
+        if has_cat(Category::Progressive) {
+            tam_cols.push(("Progressive", Some(Category::Progressive)));
+        }
+        let ag = v.grammar.agreement();
+        let ag_cells: Vec<&AgreementForm> = if ag.stage != AgreementStage::None {
+            ag.living()
+                .filter(|c| {
+                    c.born <= world.generation && !c.form_at(world.generation).segs.is_empty()
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if ag_cells.is_empty() && tam_cols.len() < 2 {
+            return None;
+        }
+        let columns: Vec<&'static str> = tam_cols.iter().map(|(lbl, _)| *lbl).collect();
+        let mut rows = Vec::new();
+        if !ag_cells.is_empty() {
+            for cell in ag_cells {
+                let mut cells = Vec::with_capacity(tam_cols.len());
+                for &(_, tam) in &tam_cols {
+                    let (forms, host) = verb_tam_pieces(v, word, tam, world.generation)?;
+                    let tok = agree_token(
+                        v,
+                        &forms[host],
+                        "",
+                        Some((cell.cell, cell.form_at(world.generation))),
+                        None,
+                    );
+                    let mut spelled_parts = Vec::with_capacity(forms.len());
+                    let mut ipa_parts = Vec::with_capacity(forms.len());
+                    for (idx, f) in forms.iter().enumerate() {
+                        if idx == host {
+                            spelled_parts.push(tok.text.clone());
+                            ipa_parts.push(tok.ipa.clone());
+                        } else {
+                            spelled_parts.push(v.spell(f));
+                            ipa_parts.push(f.ipa_stressed(stress));
+                        }
+                    }
+                    cells.push(ParadigmCellView {
+                        spelled: spelled_parts.join(" "),
+                        said: None,
+                        ipa: ipa_parts.join(" "),
+                    });
+                }
+                rows.push(ParadigmRowView {
+                    label: agreement_gloss(cell.cell).to_string(),
+                    cells,
+                });
+            }
+        } else {
+            for pid in ["1sg", "2sg", "3sg", "1pl", "2pl", "3pl"] {
+                let Some(pcid) = world.concepts.by_id(pid) else {
+                    continue;
+                };
+                let Some(pword) = v.lexicon.word_for(pcid) else {
+                    continue;
+                };
+                if pword.form.segs.is_empty() {
+                    continue;
+                }
+                let mut cells = Vec::with_capacity(tam_cols.len());
+                for &(_, tam) in &tam_cols {
+                    let (mut forms, _) = verb_tam_pieces(v, word, tam, world.generation)?;
+                    if v.grammar.order == WordOrder::VSO {
+                        forms.push(pword.form.clone());
+                    } else {
+                        forms.insert(0, pword.form.clone());
+                    }
+                    cells.push(ParadigmCellView {
+                        spelled: spell_surface(v, &forms),
+                        said: None,
+                        ipa: ipa_surface(&forms, stress),
+                    });
+                }
+                rows.push(ParadigmRowView {
+                    label: agreement_gloss(pid).to_string(),
+                    cells,
+                });
+            }
+        }
+        if rows.is_empty() {
+            return None;
+        }
+        return Some(ParadigmTableView {
+            kind: "verbal",
+            columns,
+            rows,
+        });
+    }
+
+    None
+}
+
+fn verb_tam_pieces(
+    v: &Variety,
+    word: &Lexeme,
+    tam: Option<Category>,
+    generation: u32,
+) -> Option<(Vec<Form>, usize)> {
+    let Some(cat) = tam else {
+        return Some((vec![word.form.clone()], 0));
+    };
+    let rel = word
+        .paradigms
+        .iter()
+        .find(|p| p.category == cat)?
+        .realizations
+        .iter()
+        .filter(|r| r.born <= generation && r.retired.is_none() && r.share > 0.0)
+        .max_by(|a, b| a.share.total_cmp(&b.share))?;
+    let marker = v.grammar.marker(rel.marker);
+    let surface = v.grammar.surface_at(&word.form, rel, generation);
+    let mut host = 0;
+    for idx in 0..surface.len() {
+        let particle = marker.kind == MarkerKind::Particle
+            && ((marker.side == Side::Prefix && idx == 0)
+                || (marker.side == Side::Suffix && idx == 1));
+        if !particle {
+            host = idx;
+        }
+    }
+    Some((surface, host))
 }
 
 #[derive(Serialize)]
@@ -10172,6 +10625,8 @@ mod tests {
             future: Some(GrammarChoice::Suffix),
             progressive: Some(GrammarChoice::None),
             classes: Some(umran_sim::gender::ClassChoice::None),
+            alignment: Some(umran_sim::Alignment::Accusative),
+            ..GrammarDesign::default()
         });
         World::solo(7, &profile, umran_sim::Params::static_society())
     }

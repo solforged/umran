@@ -61,6 +61,8 @@ pub struct Variety {
     /// The generation it was first written, or last respelled: words are
     /// spelled as they sounded then, however they have changed since.
     pub written: Option<u32>,
+    /// The writing system (`World::scripts`) its speakers write in, if any.
+    pub script: Option<usize>,
     /// Remembered regional names: inherited local names, surveys, and
     /// first-heard foreign names. They evolve through this language's own
     /// sound laws, as German Mailand came from Mediolanum.
@@ -166,6 +168,7 @@ impl Variety {
             style,
             given: Vec::new(),
             written: None,
+            script: None,
             exonyms: Vec::new(),
             river_exonyms: Vec::new(),
             lake_exonyms: Vec::new(),

@@ -53,6 +53,7 @@ pub mod rng;
 pub mod root;
 pub mod sample;
 pub mod schisms;
+pub mod scripts;
 pub mod seasons;
 pub mod settlement;
 mod spelling;
@@ -81,7 +82,10 @@ pub use form::{Form, Seg, Syllable};
 pub use geography::{
     ClimateZone, GeographyVersion, Landmass, LandmassKind, Map, MapSize, Region, River, Terrain,
 };
-pub use grammar::{Category, Grammar, GrammarChoice, GrammarDesign, GrammarPrior};
+pub use grammar::{
+    AdpositionOrder, Alignment, Category, Grammar, GrammarChoice, GrammarDesign, GrammarPrior,
+    ModifierOrder, NominalForm,
+};
 pub use ideas::{Craft, Need, Religion, Revelation, SacredKind, SacredPlace};
 pub use inventory::Inventory;
 pub use laws::{Law, catalog};
@@ -95,6 +99,10 @@ pub use profile::{LongVowel, MorphologyKind, MorphologyPrior, SoundProfile, Spel
 pub use prosody::{MinimalWord, StressRule};
 pub use provenance::LoanCause;
 pub use schisms::SchismCause;
+pub use scripts::{
+    ClauseKind, ClauseSpec, ClauseTense, Ductus, EncodedGlyph, Inscription, NounPhraseSpec, Script,
+    ScriptDirection, ScriptKind,
+};
 pub use seasons::SeasonalHazard;
 pub use variety::{Fork, Variety};
 pub use world::{

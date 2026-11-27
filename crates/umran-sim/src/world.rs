@@ -1196,6 +1196,8 @@ pub struct World {
     /// Stored authored laws are wave sources, never automatic candidates.
     pub authored: Vec<Law>,
     pub concepts: crate::ConceptTable,
+    pub scripts: Vec<crate::scripts::Script>,
+    pub inscriptions: Vec<crate::scripts::Inscription>,
 }
 
 /// Per-variety random streams for one generation.
@@ -1266,6 +1268,8 @@ impl World {
             laws: catalog(),
             authored: Vec::new(),
             concepts: crate::ConceptTable::default(),
+            scripts: Vec::new(),
+            inscriptions: Vec::new(),
         }
     }
 

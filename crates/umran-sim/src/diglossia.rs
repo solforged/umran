@@ -85,6 +85,9 @@ impl World {
             self.varieties[variety]
                 .written
                 .get_or_insert(self.generation);
+            if self.varieties[variety].script.is_none() {
+                self.adopt_script_for(variety, None, None);
+            }
         }
     }
 
@@ -182,6 +185,10 @@ impl World {
             return;
         }
         let generation = self.generation;
+        let donor = self.varieties[variety]
+            .high
+            .and_then(|h| self.varieties[h].script);
+        self.adopt_script_for(variety, None, donor);
         let v = &mut self.varieties[variety];
         v.vernacular = Some(generation);
         v.written = Some(generation);
